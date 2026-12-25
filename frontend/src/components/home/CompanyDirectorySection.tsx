@@ -41,7 +41,7 @@ export function CompanyDirectorySection({ suppliers }: { suppliers: SupplierWith
   }, [suppliers, activeType, productQuery]);
 
   return (
-    <section className="rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-surface)] p-4 sm:p-6 lg:p-7 space-y-5">
+    <section className="-mx-4 border-y border-[var(--border-soft)] bg-[var(--bg-surface)] px-3.5 py-5 sm:mx-0 sm:rounded-2xl sm:border sm:p-6 lg:p-7 space-y-4 sm:space-y-5">
       {/* Header + Inline Search Company by Product */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>

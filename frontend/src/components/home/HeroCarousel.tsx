@@ -60,9 +60,9 @@ export function HeroCarousel() {
       />
 
       {/* Responsive scrim so text stays razor-sharp on mobile, tablet, and desktop */}
-      <div className="absolute inset-0 bg-gradient-to-r from-[#F6F4F0]/95 via-[#F6F4F0]/85 to-[#F6F4F0]/15 sm:via-[#F6F4F0]/75 sm:to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-r from-[#F6F4F0]/96 via-[#F6F4F0]/88 to-[#F6F4F0]/35 sm:via-[#F6F4F0]/75 sm:to-transparent" />
 
-      <div className="relative z-10 flex h-full min-h-[300px] sm:min-h-[350px] lg:min-h-[410px] xl:min-h-[440px] flex-col justify-center px-6 py-8 sm:px-10 lg:px-14 max-w-2xl">
+      <div className="relative z-10 flex h-full min-h-[265px] sm:min-h-[350px] lg:min-h-[410px] xl:min-h-[440px] flex-col justify-center px-5 py-7 pb-10 sm:px-10 lg:px-14 max-w-2xl">
         <span
           className="mb-3 inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
           style={{ backgroundColor: 'var(--badge-l3-bg)', color: 'var(--badge-l3-text)' }}

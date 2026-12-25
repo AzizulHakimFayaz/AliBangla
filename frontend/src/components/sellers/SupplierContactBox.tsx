@@ -47,14 +47,14 @@ export function SupplierContactBox({
 
   if (compact) {
     return (
-      <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-[var(--border-soft)] pt-2.5 text-[11px]">
+      <div className="mt-3 grid grid-cols-2 gap-2 border-t border-[var(--border-soft)] pt-2.5 text-[11px] sm:flex sm:flex-wrap sm:items-center">
         {phoneNumber && (
           <a
             href={`tel:${phoneNumber.replace(/\s+/g, '')}`}
-            className="inline-flex items-center gap-1 rounded-md border border-[var(--border-soft)] bg-[var(--bg-surface)] px-2 py-1 font-medium text-[var(--text-primary)] hover:border-[var(--brand-primary)] transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 truncate rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-2.5 py-1.5 font-medium text-[var(--text-primary)] hover:border-[var(--brand-primary)] transition-colors"
           >
             <Phone className="h-3 w-3 text-[var(--brand-primary)] shrink-0" />
-            <span className="tabular-nums">{phoneNumber}</span>
+            <span className="truncate tabular-nums">{phoneNumber}</span>
           </a>
         )}
         {waHref && (
@@ -62,9 +62,9 @@ export function SupplierContactBox({
             href={waHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 rounded-md bg-[#E8F8EE] px-2.5 py-1 font-semibold text-[#15803D] hover:bg-[#D5F2E0] transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#E8F8EE] px-2.5 py-1.5 font-semibold text-[#047857] hover:bg-[#D5F2E0] transition-colors"
           >
-            <MessageCircle className="h-3 w-3 shrink-0" />
+            <MessageCircle className="h-3.5 w-3.5 shrink-0" />
             WhatsApp
           </a>
         )}

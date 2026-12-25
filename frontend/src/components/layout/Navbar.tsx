@@ -67,25 +67,28 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 w-full bg-white shadow-[0_1px_0_var(--border-soft)]">
-      {/* Top Dark Forest Announcement Bar */}
+      {/* Top Dark Announcement Bar — single crisp row on mobile */}
       <div className="w-full text-white" style={{ backgroundColor: 'var(--bg-forest-deep)' }}>
-        <div className="mx-auto flex w-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-8 xl:px-10 py-2 text-[11px] sm:text-xs">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-            <span className="inline-flex items-center gap-1.5 text-slate-200">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#D97706]" />
-              Verified Supplier Classes: Factory · Workshop · Buying House · Exporter
+        <div className="mx-auto flex w-full items-center justify-between gap-2 px-3.5 sm:px-6 lg:px-8 xl:px-10 py-1.5 sm:py-2 text-[11px] sm:text-xs">
+          <div className="flex min-w-0 items-center gap-x-5">
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-slate-200">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#D97706]" />
+              <span className="truncate sm:hidden">Verified BD Factories · Direct US Sourcing</span>
+              <span className="hidden sm:inline">
+                Verified Supplier Classes: Factory · Workshop · Buying House · Exporter
+              </span>
             </span>
-            <span className="hidden lg:inline-flex items-center gap-1.5 text-slate-300">
+            <span className="hidden lg:inline-flex items-center gap-1.5 text-slate-300 shrink-0">
               <Truck className="h-3.5 w-3.5 text-emerald-400" />
               Low Wholesale MOQs (50–500 Units)
             </span>
-            <span className="hidden xl:inline-flex items-center gap-1.5 text-slate-300">
+            <span className="hidden xl:inline-flex items-center gap-1.5 text-slate-300 shrink-0">
               <Video className="h-3.5 w-3.5 text-[#D97706]" />
               Raw 60-Second Workshop Videos
             </span>
           </div>
 
-          <div className="flex items-center gap-3 text-slate-200 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 text-slate-200 shrink-0">
             <span className="inline-flex items-center gap-1 font-medium">
               <Globe className="h-3.5 w-3.5 text-emerald-400" />
               USD $
@@ -97,30 +100,33 @@ export function Navbar() {
       </div>
 
       {/* Main White Header Row */}
-      <div className="mx-auto w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-3">
-        <div className="flex items-center justify-between gap-3 md:gap-6">
+      <div className="mx-auto w-full px-3.5 sm:px-6 lg:px-8 xl:px-10 py-2 sm:py-3">
+        <div className="flex items-center justify-between gap-2 md:gap-6">
           {/* Left: Mobile Menu + Logo */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Open navigation menu"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[var(--text-primary)] lg:hidden hover:bg-[var(--bg-surface)]"
+              className="inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[var(--text-primary)] lg:hidden hover:bg-[var(--bg-surface)]"
             >
               <Menu className="h-5 w-5" />
             </button>
 
-            <Link href="/" className="flex items-center gap-2.5 group">
+            <Link
+              href="/"
+              className="flex items-center gap-2 group rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#047857]/40"
+            >
               <Image
                 src="/images/alibangla-mark.png"
                 alt="AliBangla"
                 width={52}
                 height={32}
                 priority
-                className="h-8 sm:h-9 w-auto object-contain transition-transform group-hover:scale-[1.03]"
+                className="h-7 sm:h-9 w-auto object-contain transition-transform group-hover:scale-[1.03]"
               />
               <div className="leading-tight">
-                <span className="block text-lg sm:text-xl font-extrabold tracking-tight text-[#0F172A]">
+                <span className="block text-base sm:text-xl font-extrabold tracking-tight text-[#0F172A]">
                   Ali<span className="text-[#047857]">Bangla</span>
                 </span>
                 <span className="hidden sm:block text-[10px] font-semibold tracking-wide text-[var(--text-muted)]">
@@ -272,48 +278,33 @@ export function Navbar() {
           </div>
         </div>
 
-        {/* Mobile Search Bar with Products | Companies Toggle */}
-        <form onSubmit={handleSearch} className="mt-2.5 space-y-2 md:hidden">
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setSearchMode('products')}
-              className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
-                searchMode === 'products'
-                  ? 'bg-[var(--brand-primary)] text-white'
-                  : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
-              }`}
+        {/* Compact Single-Row Mobile Search Bar (saves ~44px vertical space on phones) */}
+        <form onSubmit={handleSearch} className="mt-2 md:hidden">
+          <div className="flex w-full items-stretch overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] focus-within:border-[var(--brand-primary)] focus-within:bg-white">
+            <select
+              aria-label="Search scope"
+              value={searchMode}
+              onChange={(e) => setSearchMode(e.target.value as 'products' | 'suppliers')}
+              className="shrink-0 border-r border-[var(--border-subtle)] bg-white px-2.5 py-2 text-[11px] font-semibold text-[var(--brand-primary)] focus:outline-none"
             >
-              Search Products
-            </button>
-            <button
-              type="button"
-              onClick={() => setSearchMode('suppliers')}
-              className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
-                searchMode === 'suppliers'
-                  ? 'bg-[var(--brand-primary)] text-white'
-                  : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]'
-              }`}
-            >
-              Search Companies / Factories
-            </button>
-          </div>
-          <div className="flex w-full overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] focus-within:border-[var(--brand-primary)] focus-within:bg-white">
+              <option value="products">Products</option>
+              <option value="suppliers">Factories</option>
+            </select>
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={
                 searchMode === 'suppliers'
-                  ? 'Find factories by product, city, or cert...'
-                  : 'Search wholesale products...'
+                  ? 'Search factories, city, cert...'
+                  : 'Search leather, jute, hoodies...'
               }
-              className="w-full bg-transparent px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+              className="min-w-0 flex-1 bg-transparent px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
             />
             <button
               type="submit"
               aria-label="Search"
-              className="flex items-center justify-center px-3.5 text-white"
+              className="flex items-center justify-center px-3.5 text-white shrink-0"
               style={{ backgroundColor: 'var(--brand-primary)' }}
             >
               <Search className="h-4 w-4" />
