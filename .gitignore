@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Next.js build & cache
+frontend/.next/
+frontend/out/
+
+# Backend build & local uploads
+backend/dist/
+backend/uploads/
+
+# Environment variables (keep *.example tracked)
+.env
+.env.*
+!.env.example
+!.env.local.example
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+*.tsbuildinfo

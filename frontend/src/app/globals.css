@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+:root {
+  --bg-page: #ffffff;
+  --bg-surface: #f7f9f8;
+  --bg-card-media: #f3f5f4;
+  --bg-sage-tint: #ebf3ee;
+  --bg-forest-deep: #0f291c;
+  --bg-forest-mid: #163b28;
+  --brand-primary: #1b6b46;
+  --brand-primary-hover: #145336;
+  --brand-accent-emerald: #047857;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --border-subtle: #e2e8f0;
+  --border-soft: #e6ece8;
+  --badge-l1-bg: #f1f5f9;
+  --badge-l1-text: #334155;
+  --badge-l2-bg: #eff6ff;
+  --badge-l2-text: #1d4ed8;
+  --badge-l3-bg: #ecfdf5;
+  --badge-l3-text: #047857;
+  --badge-warn-bg: #fffbeb;
+  --badge-warn-text: #b45309;
+  --badge-promo-bg: #dc2626;
+  --promo-blush: #f7dfd7;
+  --promo-sage: #e4eee8;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+html,
+body {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Subtle horizontal scrollbar hiding for mobile category strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
