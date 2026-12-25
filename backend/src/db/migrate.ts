@@ -19,6 +19,7 @@ async function runMigrations() {
     const bootstrapConn = await mysql.createConnection({
       uri: serverUrl.toString(),
       timezone: 'Z',
+      allowPublicKeyRetrieval: true,
     });
     try {
       await bootstrapConn.query(
@@ -34,6 +35,7 @@ async function runMigrations() {
   const conn = await mysql.createConnection({
     uri: env.DATABASE_URL,
     timezone: 'Z',
+    allowPublicKeyRetrieval: true,
     multipleStatements: true,
   });
 

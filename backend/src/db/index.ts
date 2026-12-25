@@ -6,6 +6,7 @@ import * as schema from './schema.js';
 export const pool = mysql.createPool({
   uri: env.DATABASE_URL,
   timezone: 'Z',
+  allowPublicKeyRetrieval: true,
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
