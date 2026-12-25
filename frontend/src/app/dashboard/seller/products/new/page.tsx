@@ -16,6 +16,7 @@ import {
 import { CATEGORIES } from '@/lib/catalog-data';
 import { useMarketplace } from '@/components/providers/MarketplaceProvider';
 import { uploadViaTicket } from '@/lib/upload';
+import { SellerShell } from '@/components/dashboard/SellerShell';
 
 const BDT_PER_USD = 120;
 
@@ -164,7 +165,8 @@ export default function NewProductPage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 space-y-6">
+    <SellerShell title="Add Wholesale Product" breadcrumbs={['Products', 'New']}>
+    <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-[var(--text-primary)]">
@@ -523,5 +525,6 @@ export default function NewProductPage() {
         </form>
       )}
     </div>
+    </SellerShell>
   );
 }

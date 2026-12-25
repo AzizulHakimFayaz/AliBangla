@@ -5,6 +5,7 @@ import { AlertCircle, CheckCircle2, FileUp, Loader2, ShieldCheck, Video } from '
 import { useMarketplace } from '@/components/providers/MarketplaceProvider';
 import { SupplierContactBox } from '@/components/sellers/SupplierContactBox';
 import { uploadViaTicket } from '@/lib/upload';
+import { SellerShell } from '@/components/dashboard/SellerShell';
 
 interface SubmittedDoc {
   id: string;
@@ -122,7 +123,8 @@ export default function SellerOnboardingPage() {
   const verificationCode = sellerProfile?.verificationCode || 'Save Step 1 to generate code';
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:py-10 space-y-6">
+    <SellerShell title="Factory Profile & Verification" breadcrumbs={['Onboarding & Docs']}>
+    <div className="mx-auto max-w-3xl space-y-6">
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">
           3-Tier Factory Verification Wizard
@@ -423,5 +425,6 @@ export default function SellerOnboardingPage() {
         )}
       </div>
     </div>
+    </SellerShell>
   );
 }

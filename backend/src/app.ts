@@ -4,12 +4,14 @@ import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import multer from 'multer';
-import { and, desc, eq, gt, inArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { env, uploadCorsOrigins } from './config/env.js';
 import { db } from './db/index.js';
 import {
   categories,
   conversations,
+  facebookConnections,
+  facebookImportedPosts,
   messages,
   productPriceTiers,
   products,
@@ -1421,6 +1423,499 @@ export function createApp() {
       }
     }
   );
+
+  // Helper: last 7 UTC days buckets for live activity bar charts
+  function makeLast7DayBuckets() {
+    const days: { key: string; label: string }[] = [];
+    const now = new Date();
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - i));
+      const key = d.toISOString().slice(0, 10);
+      const label = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+      days.push({ key, label });
+    }
+    return days;
+  }
+
+  // --- SELLER DASHBOARD OVERVIEW & PRODUCT MANAGEMENT ---
+  app.get('/api/seller/overview', authenticate, requireRole('seller'), async (req, res, next) => {
+    try {
+      const [seller] = await db
+        .select()
+        .from(sellerProfiles)
+        .where(eq(sellerProfiles.userId, req.user!.sub))
+        .limit(1);
+
+      const days = makeLast7DayBuckets();
+
+      if (!seller) {
+        res.json({
+          profile: null,
+          products: { total: 0, active: 0, draft: 0, archived: 0, savedCount: 0, readyToShip: 0, madeToOrder: 0 },
+          rfqs: { incoming: 0, open: 0, quoted: 0, acceptedQuotes: 0 },
+          messages: { conversations: 0, unreadCount: 0 },
+          verifications: { pending: 0, approved: 0, rejected: 0 },
+          facebook: { connected: false, pageName: null, detectedPosts: 0 },
+          activity7d: days.map((d) => ({ label: d.label, rfqs: 0, messages: 0, products: 0 })),
+          recentItems: [],
+        });
+        return;
+      }
+
+      const [myProducts, myDocs, myQuotes, relevantRfqs, myConvs, fbConnRows, fbPostRows] =
+        await Promise.all([
+          db.select().from(products).where(eq(products.sellerId, seller.id)).orderBy(desc(products.createdAt)),
+          db.select().from(verificationDocs).where(eq(verificationDocs.sellerId, seller.id)),
+          db.select().from(rfqQuotes).where(eq(rfqQuotes.sellerId, seller.id)),
+          db
+            .select()
+            .from(rfqs)
+            .where(
+              or(
+                eq(rfqs.targetSellerId, seller.id),
+                and(eq(rfqs.rfqType, 'open'), eq(rfqs.status, 'open'))
+              )
+            )
+            .orderBy(desc(rfqs.createdAt))
+            .limit(40),
+          db.select().from(conversations).where(eq(conversations.sellerId, seller.id)),
+          db.select().from(facebookConnections).where(eq(facebookConnections.sellerId, seller.id)).limit(1),
+          db.select().from(facebookImportedPosts).where(eq(facebookImportedPosts.sellerId, seller.id)),
+        ]);
+
+      const productIds = myProducts.map((p) => p.id);
+      const savedRows = productIds.length
+        ? await db.select().from(savedProducts).where(inArray(savedProducts.productId, productIds))
+        : [];
+
+      const convIds = myConvs.map((c) => c.id);
+      const convMessages = convIds.length
+        ? await db.select().from(messages).where(inArray(messages.conversationId, convIds))
+        : [];
+      const unreadCount = convMessages.filter(
+        (m) => m.senderId !== req.user!.sub && !m.readAt
+      ).length;
+
+      // 7-day buckets
+      const rfqByDay = new Map<string, number>();
+      const msgByDay = new Map<string, number>();
+      const prodByDay = new Map<string, number>();
+      for (const r of relevantRfqs) {
+        const k = new Date(r.createdAt).toISOString().slice(0, 10);
+        rfqByDay.set(k, (rfqByDay.get(k) || 0) + 1);
+      }
+      for (const m of convMessages) {
+        const k = new Date(m.createdAt).toISOString().slice(0, 10);
+        msgByDay.set(k, (msgByDay.get(k) || 0) + 1);
+      }
+      for (const p of myProducts) {
+        const k = new Date(p.createdAt).toISOString().slice(0, 10);
+        prodByDay.set(k, (prodByDay.get(k) || 0) + 1);
+      }
+
+      const prodMap = new Map(myProducts.map((p) => [p.id, p]));
+      const recentRfqItems = relevantRfqs.slice(0, 5).map((r) => {
+        const linked = r.productId ? prodMap.get(r.productId) : null;
+        return {
+          id: r.id,
+          kind: 'rfq' as const,
+          title: r.title,
+          subtitle: `${r.targetQty.toLocaleString()} units${r.targetPriceUsd ? ` × $${Number(r.targetPriceUsd).toFixed(2)}` : ''} · ${r.preferredPriceBasis}`,
+          image: linked && Array.isArray(linked.images) ? linked.images[0] || null : null,
+          date: r.createdAt,
+          status: r.status,
+          href: '/dashboard/seller/rfqs',
+        };
+      });
+      const recentProdItems = myProducts.slice(0, Math.max(0, 8 - recentRfqItems.length)).map((p) => ({
+        id: p.id,
+        kind: 'product' as const,
+        title: p.title,
+        subtitle: `$${Number(p.minPriceUsd || 0).toFixed(2)} · MOQ ${p.moq}`,
+        image: Array.isArray(p.images) ? p.images[0] || null : null,
+        date: p.createdAt,
+        status: p.status,
+        href: `/products/${p.slug}`,
+      }));
+
+      res.json({
+        profile: {
+          id: seller.id,
+          businessName: seller.businessName,
+          slug: seller.slug,
+          supplierType: seller.supplierType,
+          city: seller.city,
+          verificationLevel: seller.verificationLevel,
+          avgResponseMinutes: seller.avgResponseMinutes,
+          isPublished: Boolean(seller.isPublished),
+        },
+        products: {
+          total: myProducts.length,
+          active: myProducts.filter((p) => p.status === 'active').length,
+          draft: myProducts.filter((p) => p.status === 'draft').length,
+          archived: myProducts.filter((p) => p.status === 'archived' || p.status === 'suspended').length,
+          savedCount: savedRows.length,
+          readyToShip: myProducts.filter((p) => p.orderMode === 'ready_to_ship').length,
+          madeToOrder: myProducts.filter((p) => p.orderMode === 'made_to_order').length,
+        },
+        rfqs: {
+          incoming: relevantRfqs.length,
+          open: relevantRfqs.filter((r) => r.status === 'open').length,
+          quoted: myQuotes.length,
+          acceptedQuotes: myQuotes.filter((q) => q.status === 'accepted').length,
+        },
+        messages: {
+          conversations: myConvs.length,
+          unreadCount,
+        },
+        verifications: {
+          pending: myDocs.filter((d) => d.status === 'pending').length,
+          approved: myDocs.filter((d) => d.status === 'approved').length,
+          rejected: myDocs.filter((d) => d.status === 'rejected').length,
+        },
+        facebook: {
+          connected: fbConnRows.length > 0,
+          pageName: fbConnRows[0]?.pageName ?? null,
+          detectedPosts: fbPostRows.filter((p) => p.status === 'detected').length,
+        },
+        activity7d: days.map((d) => ({
+          label: d.label,
+          rfqs: rfqByDay.get(d.key) || 0,
+          messages: msgByDay.get(d.key) || 0,
+          products: prodByDay.get(d.key) || 0,
+        })),
+        recentItems: [...recentRfqItems, ...recentProdItems],
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.patch('/api/seller/products/:id', authenticate, requireRole('seller'), async (req, res, next) => {
+    try {
+      const [seller] = await db
+        .select()
+        .from(sellerProfiles)
+        .where(eq(sellerProfiles.userId, req.user!.sub))
+        .limit(1);
+      if (!seller) throw new HttpError(404, 'Seller profile not found');
+
+      const productId = String(req.params.id);
+      const [existing] = await db
+        .select()
+        .from(products)
+        .where(and(eq(products.id, productId), eq(products.sellerId, seller.id)))
+        .limit(1);
+      if (!existing) throw new HttpError(404, 'Product not found');
+
+      const allowedStatuses = ['draft', 'active', 'archived'] as const;
+      const nextStatus = allowedStatuses.includes(req.body?.status)
+        ? (req.body.status as 'draft' | 'active' | 'archived')
+        : existing.status;
+
+      if (nextStatus === 'active' && seller.verificationLevel < 1) {
+        throw new HttpError(403, 'Complete Level 1 verification before activating listings');
+      }
+
+      const nextTitle = typeof req.body?.title === 'string' && req.body.title.trim().length >= 3
+        ? req.body.title.trim()
+        : existing.title;
+      const nextMoq = Number.isInteger(Number(req.body?.moq)) && Number(req.body.moq) > 0
+        ? Number(req.body.moq)
+        : existing.moq;
+      const nextLead = Number.isInteger(Number(req.body?.leadTimeDays)) && Number(req.body.leadTimeDays) > 0
+        ? Number(req.body.leadTimeDays)
+        : existing.leadTimeDays;
+
+      await db
+        .update(products)
+        .set({
+          title: nextTitle,
+          moq: nextMoq,
+          leadTimeDays: nextLead,
+          status: nextStatus,
+        })
+        .where(eq(products.id, productId));
+
+      const [updated] = await db.select().from(products).where(eq(products.id, productId)).limit(1);
+      res.json({ product: updated });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.delete('/api/seller/products/:id', authenticate, requireRole('seller'), async (req, res, next) => {
+    try {
+      const [seller] = await db
+        .select()
+        .from(sellerProfiles)
+        .where(eq(sellerProfiles.userId, req.user!.sub))
+        .limit(1);
+      if (!seller) throw new HttpError(404, 'Seller profile not found');
+
+      const productId = String(req.params.id);
+      const [existing] = await db
+        .select({ id: products.id })
+        .from(products)
+        .where(and(eq(products.id, productId), eq(products.sellerId, seller.id)))
+        .limit(1);
+      if (!existing) throw new HttpError(404, 'Product not found');
+
+      await db.delete(products).where(eq(products.id, productId));
+      res.json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // --- ADMIN OVERVIEW, USER & PRODUCT MANAGEMENT ---
+  app.get('/api/admin/overview', authenticate, requireRole('admin'), async (_req, res, next) => {
+    try {
+      const [allUsers, allSellers, allProducts, allDocs, allRfqs, allQuotes] = await Promise.all([
+        db.select().from(users).orderBy(desc(users.createdAt)),
+        db.select().from(sellerProfiles).orderBy(desc(sellerProfiles.createdAt)),
+        db.select().from(products).orderBy(desc(products.createdAt)),
+        db.select().from(verificationDocs).orderBy(desc(verificationDocs.createdAt)),
+        db.select().from(rfqs).orderBy(desc(rfqs.createdAt)),
+        db.select().from(rfqQuotes),
+      ]);
+
+      const sellerMap = new Map(allSellers.map((s) => [s.id, s]));
+      const days = makeLast7DayBuckets();
+      const rfqByDay = new Map<string, number>();
+      const userByDay = new Map<string, number>();
+      const prodByDay = new Map<string, number>();
+
+      for (const r of allRfqs) {
+        const k = new Date(r.createdAt).toISOString().slice(0, 10);
+        rfqByDay.set(k, (rfqByDay.get(k) || 0) + 1);
+      }
+      for (const u of allUsers) {
+        const k = new Date(u.createdAt).toISOString().slice(0, 10);
+        userByDay.set(k, (userByDay.get(k) || 0) + 1);
+      }
+      for (const p of allProducts) {
+        const k = new Date(p.createdAt).toISOString().slice(0, 10);
+        prodByDay.set(k, (prodByDay.get(k) || 0) + 1);
+      }
+
+      const pendingDocs = allDocs.filter((d) => d.status === 'pending');
+      const recentDocItems = pendingDocs.slice(0, 4).map((d) => {
+        const s = sellerMap.get(d.sellerId);
+        return {
+          id: d.id,
+          kind: 'verification' as const,
+          title: `${s?.businessName || 'Supplier'} · ${d.docType.replace('_', ' ').toUpperCase()}`,
+          subtitle: `${s?.city || 'Bangladesh'} · Level ${s?.verificationLevel ?? 0}`,
+          image: null,
+          date: d.createdAt,
+          status: d.status,
+          href: '/admin/verifications',
+        };
+      });
+
+      const recentProdItems = allProducts.slice(0, Math.max(0, 8 - recentDocItems.length)).map((p) => {
+        const s = sellerMap.get(p.sellerId);
+        return {
+          id: p.id,
+          kind: 'product' as const,
+          title: p.title,
+          subtitle: `${s?.businessName || 'Factory'} · $${Number(p.minPriceUsd || 0).toFixed(2)} × MOQ ${p.moq}`,
+          image: Array.isArray(p.images) ? p.images[0] || null : null,
+          date: p.createdAt,
+          status: p.status,
+          href: '/admin/products',
+        };
+      });
+
+      res.json({
+        users: {
+          total: allUsers.length,
+          buyers: allUsers.filter((u) => u.role === 'buyer').length,
+          sellers: allUsers.filter((u) => u.role === 'seller').length,
+          admins: allUsers.filter((u) => u.role === 'admin').length,
+        },
+        suppliers: {
+          total: allSellers.length,
+          published: allSellers.filter((s) => s.isPublished === 1).length,
+          level3: allSellers.filter((s) => s.verificationLevel === 3).length,
+          byType: {
+            direct_factory: allSellers.filter((s) => s.supplierType === 'direct_factory').length,
+            artisan_workshop: allSellers.filter((s) => s.supplierType === 'artisan_workshop').length,
+            buying_house: allSellers.filter((s) => s.supplierType === 'buying_house').length,
+            wholesale_exporter: allSellers.filter((s) => s.supplierType === 'wholesale_exporter').length,
+          },
+        },
+        products: {
+          total: allProducts.length,
+          active: allProducts.filter((p) => p.status === 'active').length,
+          draft: allProducts.filter((p) => p.status === 'draft').length,
+          suspended: allProducts.filter((p) => p.status === 'suspended').length,
+        },
+        verifications: {
+          pending: pendingDocs.length,
+          approved: allDocs.filter((d) => d.status === 'approved').length,
+          rejected: allDocs.filter((d) => d.status === 'rejected').length,
+        },
+        rfqs: {
+          total: allRfqs.length,
+          open: allRfqs.filter((r) => r.status === 'open').length,
+          quoted: allRfqs.filter((r) => r.status === 'quoted').length,
+          closed: allRfqs.filter((r) => r.status === 'closed').length,
+          quotesTotal: allQuotes.length,
+        },
+        activity7d: days.map((d) => ({
+          label: d.label,
+          rfqs: rfqByDay.get(d.key) || 0,
+          users: userByDay.get(d.key) || 0,
+          products: prodByDay.get(d.key) || 0,
+        })),
+        recentItems: [...recentDocItems, ...recentProdItems],
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get('/api/admin/users', authenticate, requireRole('admin'), async (_req, res, next) => {
+    try {
+      const [allUsers, allSellers] = await Promise.all([
+        db.select().from(users).orderBy(desc(users.createdAt)),
+        db.select().from(sellerProfiles),
+      ]);
+      const sellerByUserId = new Map(allSellers.map((s) => [s.userId, s]));
+      res.json({
+        users: allUsers.map((u) => {
+          const sp = sellerByUserId.get(u.id) || null;
+          return {
+            id: u.id,
+            email: u.email,
+            role: u.role,
+            fullName: u.fullName,
+            companyName: u.companyName,
+            country: u.country,
+            emailVerified: Boolean(u.emailVerified),
+            createdAt: u.createdAt,
+            sellerProfile: sp
+              ? {
+                  id: sp.id,
+                  businessName: sp.businessName,
+                  slug: sp.slug,
+                  supplierType: sp.supplierType,
+                  city: sp.city,
+                  verificationLevel: sp.verificationLevel,
+                  isPublished: Boolean(sp.isPublished),
+                  ercVerified: Boolean(sp.ercVerified),
+                }
+              : null,
+          };
+        }),
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.patch('/api/admin/sellers/:id', authenticate, requireRole('admin'), async (req, res, next) => {
+    try {
+      const sellerId = String(req.params.id);
+      const [existing] = await db
+        .select()
+        .from(sellerProfiles)
+        .where(eq(sellerProfiles.id, sellerId))
+        .limit(1);
+      if (!existing) throw new HttpError(404, 'Supplier not found');
+
+      const patch: Partial<typeof sellerProfiles.$inferInsert> = {};
+      if (typeof req.body?.isPublished === 'boolean') {
+        patch.isPublished = req.body.isPublished ? 1 : 0;
+      }
+      if (typeof req.body?.ercVerified === 'boolean') {
+        patch.ercVerified = req.body.ercVerified ? 1 : 0;
+      }
+      if (Object.keys(patch).length > 0) {
+        await db.update(sellerProfiles).set(patch).where(eq(sellerProfiles.id, sellerId));
+      }
+      const [updated] = await db
+        .select()
+        .from(sellerProfiles)
+        .where(eq(sellerProfiles.id, sellerId))
+        .limit(1);
+      res.json({ seller: updated });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get('/api/admin/products', authenticate, requireRole('admin'), async (_req, res, next) => {
+    try {
+      const rows = await db
+        .select({ product: products, seller: sellerProfiles })
+        .from(products)
+        .innerJoin(sellerProfiles, eq(products.sellerId, sellerProfiles.id))
+        .orderBy(desc(products.createdAt));
+
+      res.json({
+        products: rows.map((r) => ({
+          id: r.product.id,
+          title: r.product.title,
+          slug: r.product.slug,
+          categorySlug: r.product.categorySlug,
+          moq: r.product.moq,
+          minPriceUsd: Number(r.product.minPriceUsd || 0),
+          maxPriceUsd: Number(r.product.maxPriceUsd || 0),
+          priceBasis: r.product.priceBasis,
+          orderMode: r.product.orderMode,
+          status: r.product.status,
+          moderationNotes: r.product.moderationNotes,
+          images: Array.isArray(r.product.images) ? r.product.images : [],
+          createdAt: r.product.createdAt,
+          seller: {
+            id: r.seller.id,
+            businessName: r.seller.businessName,
+            slug: r.seller.slug,
+            city: r.seller.city,
+            verificationLevel: r.seller.verificationLevel,
+          },
+        })),
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.patch('/api/admin/products/:id', authenticate, requireRole('admin'), async (req, res, next) => {
+    try {
+      const productId = String(req.params.id);
+      const [existing] = await db
+        .select()
+        .from(products)
+        .where(eq(products.id, productId))
+        .limit(1);
+      if (!existing) throw new HttpError(404, 'Product not found');
+
+      const allowed = ['draft', 'active', 'archived', 'suspended'] as const;
+      const status = allowed.includes(req.body?.status)
+        ? (req.body.status as 'draft' | 'active' | 'archived' | 'suspended')
+        : existing.status;
+
+      await db
+        .update(products)
+        .set({
+          status,
+          moderationNotes:
+            typeof req.body?.moderationNotes === 'string'
+              ? req.body.moderationNotes.trim() || null
+              : existing.moderationNotes,
+        })
+        .where(eq(products.id, productId));
+
+      const [updated] = await db.select().from(products).where(eq(products.id, productId)).limit(1);
+      res.json({ product: updated });
+    } catch (err) {
+      next(err);
+    }
+  });
 
   app.use(errorHandler);
   void ensureUploadDirs();

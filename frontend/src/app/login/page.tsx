@@ -53,7 +53,7 @@ function LoginFormInner() {
       if (nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')) {
         router.push(nextParam);
       } else if (role === 'admin') {
-        router.push('/admin/verifications');
+        router.push('/admin');
       } else if (role === 'seller') {
         router.push('/dashboard/seller');
       } else {

@@ -1,14 +1,26 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { AlertCircle, Check, ExternalLink, Loader2, PhoneCall, X } from 'lucide-react';
+import {
+  CheckCircle2,
+  ExternalLink,
+  FileText,
+  Phone,
+  RefreshCw,
+  ShieldCheck,
+  Video,
+  XCircle,
+} from 'lucide-react';
+import { AdminShell } from '@/components/dashboard/AdminShell';
 
-interface PendingVerificationItem {
+interface QueueItem {
   id: string;
+  sellerId: string;
   docType: string;
+  storagePath: string;
   status: string;
-  signedUrl: string;
   createdAt: string;
+  signedUrl: string;
   seller: {
     id: string;
     businessName: string;
@@ -22,24 +34,27 @@ interface PendingVerificationItem {
 }
 
 export default function AdminVerificationsPage() {
-  const [queue, setQueue] = useState<PendingVerificationItem[]>([]);
+  const [queue, setQueue] = useState<QueueItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [confirmPhone, setConfirmPhone] = useState<Record<string, boolean>>({});
+  const [submittingId, setSubmittingId] = useState<string | null>(null);
 
   const loadQueue = async () => {
     setLoading(true);
-    setError(null);
+    setError('');
     try {
       const res = await fetch('/api/bff/admin/verifications', { cache: 'no-store' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || 'Could not load admin verification queue.');
-      } else {
-        setQueue(Array.isArray(data.items) ? data.items : []);
+        setError(data.error || 'Could not load admin queue.');
+        setQueue([]);
+        return;
       }
+      setQueue(Array.isArray(data.items) ? data.items : []);
     } catch {
-      setError('Backend API unreachable.');
+      setError('Could not connect to backend API.');
     } finally {
       setLoading(false);
     }
@@ -49,128 +64,177 @@ export default function AdminVerificationsPage() {
     void loadQueue();
   }, []);
 
-  const review = async (id: string, status: 'approved' | 'rejected') => {
-    let reviewerNotes = '';
-    if (status === 'rejected') {
-      const reason = window.prompt('Enter rejection reason (required):');
-      if (!reason?.trim()) return;
-      reviewerNotes = reason.trim();
+  const handleDecision = async (id: string, decision: 'approved' | 'rejected') => {
+    const reviewerNotes = (notes[id] || '').trim();
+    if (decision === 'rejected' && !reviewerNotes) {
+      setError('Please enter a rejection reason before rejecting a document.');
+      return;
     }
-    setBusyId(id);
-    setError(null);
+    setError('');
+    setSubmittingId(id);
     try {
       const res = await fetch(`/api/bff/admin/verifications/${id}/review`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          status,
+          status: decision,
           reviewerNotes,
-          confirmPhone: status === 'approved',
+          confirmPhone: Boolean(confirmPhone[id]),
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || 'Review action failed.');
-      } else {
-        await loadQueue();
+        setError(data.error || 'Could not submit decision.');
+        return;
       }
+      setQueue((prev) => prev.filter((item) => item.id !== id));
+    } catch {
+      setError('Network error submitting review.');
     } finally {
-      setBusyId(null);
+      setSubmittingId(null);
     }
   };
 
   return (
-    <div className="mx-auto w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-6 sm:py-8 space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-[var(--text-primary)]">
-          Admin Verification Review Queue
-        </h1>
-        <p className="text-xs sm:text-sm text-[var(--text-muted)]">
-          Live pending NID, Trade License/BIN/ERC scans, and coded 60-second workshop videos from
-          MariaDB.
-        </p>
-      </div>
-
+    <AdminShell
+      title="Verification Queue"
+      breadcrumbs={['Verifications']}
+      pendingOverride={queue.length}
+      headerAction={
+        <button
+          type="button"
+          onClick={loadQueue}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          Refresh
+        </button>
+      }
+    >
       {error && (
-        <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-700">
-          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-          <span>{error}</span>
+        <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          {error}
         </div>
       )}
 
       {loading ? (
-        <div className="rounded-2xl border border-[var(--border-soft)] bg-white p-10 text-center">
-          <Loader2 className="mx-auto h-6 w-6 animate-spin text-[var(--brand-primary)]" />
+        <div className="rounded-2xl border border-slate-200/70 bg-white p-10 text-center text-sm text-slate-500">
+          Loading pending verification documents...
         </div>
       ) : queue.length === 0 ? (
-        <div className="rounded-2xl border border-[var(--border-soft)] bg-white p-10 text-center text-sm text-[var(--text-muted)]">
-          No pending verification documents right now. When a seller uploads their NID, Trade
-          License, or 60-second walkthrough video, it will appear here with a 5-minute signed
-          preview link.
+        <div className="rounded-2xl border border-slate-200/70 bg-white p-12 text-center shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+          <ShieldCheck className="mx-auto h-10 w-10 text-emerald-600" />
+          <p className="mt-3 text-base font-bold text-slate-900">Verification Queue Clear</p>
+          <p className="mt-1 text-xs text-slate-500">
+            All submitted supplier NIDs, Trade Licenses, and 60s walkthrough videos have been reviewed.
+          </p>
         </div>
       ) : (
         <div className="space-y-4">
           {queue.map((item) => (
             <div
               key={item.id}
-              className="flex flex-col gap-4 rounded-2xl border border-[var(--border-soft)] bg-white p-5 lg:flex-row lg:items-center lg:justify-between"
+              className="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.03)]"
             >
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-md bg-[var(--bg-surface)] px-2.5 py-0.5 text-xs font-bold uppercase text-[var(--text-primary)]">
-                    {item.docType.replace('_', ' ')}
-                  </span>
-                  <span className="tabular-nums rounded-md bg-[var(--bg-sage-tint)] px-2 py-0.5 font-mono text-xs font-bold text-[var(--brand-primary)]">
-                    Code: {item.seller.verificationCode}
-                  </span>
-                  <span className="text-xs text-[var(--text-muted)]">
-                    Current: Level {item.seller.verificationLevel}
-                  </span>
-                </div>
-                <h2 className="text-base font-bold text-[var(--text-primary)]">
-                  {item.seller.businessName} · {item.seller.city}
-                </h2>
-                <p className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
-                  <PhoneCall className="h-3.5 w-3.5 text-[var(--brand-primary)]" />
-                  {item.seller.phoneNumber || 'No phone'} (
-                  {item.seller.phoneVerified ? 'Phone Confirmed' : 'Unconfirmed'})
-                </p>
-              </div>
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold uppercase text-emerald-800">
+                      {item.docType === 'walkthrough_video' ? (
+                        <Video className="h-3.5 w-3.5" />
+                      ) : (
+                        <FileText className="h-3.5 w-3.5" />
+                      )}
+                      {item.docType.replace('_', ' ')}
+                    </span>
+                    <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700">
+                      Pending · Currently Level {item.seller.verificationLevel}
+                    </span>
+                    <span className="text-[11px] text-slate-400">
+                      {new Date(item.createdAt).toLocaleString()}
+                    </span>
+                  </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
+                  <h2 className="mt-2 text-base font-bold text-slate-900">
+                    {item.seller.businessName} — {item.seller.city}
+                  </h2>
+
+                  <p className="mt-1 text-xs text-slate-600">
+                    Expected handwritten verification code:{' '}
+                    <strong className="font-mono text-emerald-700">
+                      {item.seller.verificationCode}
+                    </strong>
+                  </p>
+
+                  {(item.seller.phoneNumber || item.seller.whatsappNumber) && (
+                    <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-slate-500">
+                      <Phone className="h-3.5 w-3.5 text-emerald-600" />
+                      Phone: {item.seller.phoneNumber || '—'} · WhatsApp:{' '}
+                      {item.seller.whatsappNumber || '—'}
+                    </p>
+                  )}
+                </div>
+
                 <a
                   href={item.signedUrl}
                   target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-800 hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-800"
                 >
+                  Open Private File (5m signed link)
                   <ExternalLink className="h-3.5 w-3.5" />
-                  Preview Private File
                 </a>
-                <button
-                  type="button"
-                  disabled={busyId === item.id}
-                  onClick={() => void review(item.id, 'approved')}
-                  className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
-                  style={{ backgroundColor: 'var(--brand-primary)' }}
-                >
-                  <Check className="h-4 w-4" />
-                  Approve &amp; Confirm Phone
-                </button>
-                <button
-                  type="button"
-                  disabled={busyId === item.id}
-                  onClick={() => void review(item.id, 'rejected')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
-                >
-                  <X className="h-4 w-4" />
-                  Reject
-                </button>
+              </div>
+
+              <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center">
+                <input
+                  type="text"
+                  value={notes[item.id] || ''}
+                  onChange={(e) => setNotes((prev) => ({ ...prev, [item.id]: e.target.value }))}
+                  placeholder="Reviewer notes (required if rejecting)..."
+                  className="flex-1 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-xs outline-none focus:border-emerald-600 focus:bg-white"
+                />
+
+                {!item.seller.phoneVerified && item.seller.phoneNumber && (
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(confirmPhone[item.id])}
+                      onChange={(e) =>
+                        setConfirmPhone((prev) => ({ ...prev, [item.id]: e.target.checked }))
+                      }
+                      className="rounded border-slate-300"
+                    />
+                    Confirm Phone Verified
+                  </label>
+                )}
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={submittingId === item.id}
+                    onClick={() => handleDecision(item.id, 'approved')}
+                    className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
+                    style={{ backgroundColor: 'var(--brand-primary)' }}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Approve
+                  </button>
+                  <button
+                    type="button"
+                    disabled={submittingId === item.id}
+                    onClick={() => handleDecision(item.id, 'rejected')}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-60"
+                  >
+                    <XCircle className="h-3.5 w-3.5" />
+                    Reject
+                  </button>
+                </div>
               </div>
             </div>
           ))}
         </div>
       )}
-    </div>
+    </AdminShell>
   );
 }

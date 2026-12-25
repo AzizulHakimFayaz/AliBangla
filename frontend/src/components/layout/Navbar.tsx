@@ -45,7 +45,7 @@ export function Navbar() {
 
   const dashboardHref =
     user?.role === 'admin'
-      ? '/admin/verifications'
+      ? '/admin'
       : user?.role === 'seller'
         ? '/dashboard/seller'
         : '/dashboard/buyer';
@@ -360,7 +360,7 @@ export function Navbar() {
               </Link>
             )}
             {user?.role === 'admin' && (
-              <Link href="/admin/verifications" className="font-semibold text-[var(--brand-primary)]">
+              <Link href="/admin" className="font-semibold text-[var(--brand-primary)]">
                 Admin Queue
               </Link>
             )}

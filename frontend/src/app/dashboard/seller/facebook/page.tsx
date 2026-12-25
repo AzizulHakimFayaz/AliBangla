@@ -12,6 +12,7 @@ import {
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
+import { SellerShell } from '@/components/dashboard/SellerShell';
 
 interface RealFbPost {
   id: string;
@@ -130,7 +131,8 @@ export default function SellerFacebookSyncPage() {
   };
 
   return (
-    <div className="mx-auto w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-6 sm:py-8 space-y-6">
+    <SellerShell title="Facebook Page Auto-Sync" breadcrumbs={['Facebook Auto-Sync']}>
+    <div className="mx-auto w-full space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[#1877F2]">
@@ -303,5 +305,6 @@ export default function SellerFacebookSyncPage() {
         </div>
       )}
     </div>
+    </SellerShell>
   );
 }

@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { MarketplaceProvider } from '@/components/providers/MarketplaceProvider';
-import { Navbar } from '@/components/layout/Navbar';
-import { Footer } from '@/components/layout/Footer';
+import { AppChrome } from '@/components/layout/AppChrome';
 
 export const metadata: Metadata = {
   title: 'AliBangla — Verified Bangladesh-to-USA B2B Wholesale Sourcing',
@@ -21,11 +20,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
       </head>
-      <body className="flex min-h-screen flex-col">
+      <body>
         <MarketplaceProvider>
-          <Navbar />
-          <main className="flex-1">{children}</main>
-          <Footer />
+          <AppChrome>{children}</AppChrome>
         </MarketplaceProvider>
       </body>
     </html>
