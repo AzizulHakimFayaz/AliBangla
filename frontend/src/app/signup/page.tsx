@@ -4,9 +4,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { AlertCircle, Building2, ShoppingBag } from 'lucide-react';
+import { useMarketplace } from '@/components/providers/MarketplaceProvider';
 
 export default function SignupPage() {
   const router = useRouter();
+  const { refreshAuth } = useMarketplace();
   const [role, setRole] = useState<'buyer' | 'seller'>('buyer');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -44,6 +46,7 @@ export default function SignupPage() {
         setLoading(false);
         return;
       }
+      await refreshAuth();
       router.push(role === 'seller' ? '/dashboard/seller/onboarding' : '/dashboard/buyer');
       router.refresh();
     } catch {

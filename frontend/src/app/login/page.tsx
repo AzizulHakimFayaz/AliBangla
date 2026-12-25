@@ -4,9 +4,11 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { AlertCircle, Leaf, ShieldCheck } from 'lucide-react';
+import { useMarketplace } from '@/components/providers/MarketplaceProvider';
 
 function LoginFormInner() {
   const router = useRouter();
+  const { refreshAuth } = useMarketplace();
   const searchParams = useSearchParams();
   const nextParam = searchParams.get('next');
   const routeError = searchParams.get('error');
@@ -46,6 +48,7 @@ function LoginFormInner() {
         return;
       }
 
+      await refreshAuth();
       const role = data.user?.role;
       if (nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')) {
         router.push(nextParam);

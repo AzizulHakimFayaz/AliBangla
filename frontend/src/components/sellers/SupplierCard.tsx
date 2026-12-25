@@ -12,6 +12,7 @@ import {
   Ship,
 } from 'lucide-react';
 import type { SupplierWithProducts } from '@/lib/types';
+import { resolveMediaUrl } from '@/lib/media';
 import { VerificationBadge } from './VerificationBadge';
 import { SupplierTypeBadge } from './SupplierTypeBadge';
 import { SupplierContactBox } from './SupplierContactBox';
@@ -126,7 +127,7 @@ export function SupplierCard({
             >
               <div className="relative aspect-square w-full">
                 <Image
-                  src={p.images[0] || '/images/prod-leather-bag.jpg'}
+                  src={resolveMediaUrl(p.images[0])}
                   alt={p.title}
                   fill
                   sizes="120px"

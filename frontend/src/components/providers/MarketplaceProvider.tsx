@@ -1,111 +1,164 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import type { CatalogProduct, RfqDraftItem } from '@/lib/types';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  role: 'buyer' | 'seller' | 'admin';
+  fullName: string;
+  companyName: string | null;
+  country: string;
+  emailVerified: boolean;
+}
+
+export interface SellerProfileState {
+  id: string;
+  businessName: string;
+  slug: string;
+  supplierType: string;
+  city: string;
+  phoneNumber: string | null;
+  whatsappNumber: string | null;
+  showContactPublicly: number;
+  monthlyCapacity: string | null;
+  verificationCode: string;
+  verificationLevel: number;
+  isPublished: number;
+}
 
 interface MarketplaceContextValue {
+  user: AuthUser | null;
+  sellerProfile: SellerProfileState | null;
+  authLoading: boolean;
+  refreshAuth: () => Promise<void>;
+  logout: () => Promise<void>;
   savedIds: string[];
-  toggleSaved: (productId: string) => void;
+  rfqCount: number;
+  refreshCounts: () => Promise<void>;
+  toggleSaved: (productId: string) => Promise<void>;
   isSaved: (productId: string) => boolean;
-  rfqs: RfqDraftItem[];
-  addRfq: (item: Omit<RfqDraftItem, 'id' | 'createdAt' | 'status'>) => void;
-  importedSellerProducts: CatalogProduct[];
-  addImportedSellerProducts: (items: CatalogProduct[]) => void;
 }
 
 const MarketplaceContext = createContext<MarketplaceContextValue | null>(null);
 
-const INITIAL_RFQS: RfqDraftItem[] = [
-  {
-    id: 'rfq-demo-1',
-    productId: 'prod-1',
-    productTitle: 'Full-Grain Vegetable-Tanned Leather Weekender Duffel',
-    supplierName: 'Bengal Hide & Craft Workshop',
-    targetQty: 150,
-    priceBasis: 'FOB',
-    destinationZip: '10013',
-    requirements: 'Debossed brand logo on front leather patch + custom cotton dust bag.',
-    createdAt: '2026-12-23',
-    status: 'quoted',
-  },
-];
-
 export function MarketplaceProvider({ children }: { children: React.ReactNode }) {
-  const [savedIds, setSavedIds] = useState<string[]>(['prod-1', 'prod-3']);
-  const [rfqs, setRfqs] = useState<RfqDraftItem[]>(INITIAL_RFQS);
-  const [importedSellerProducts, setImportedSellerProducts] = useState<CatalogProduct[]>([]);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const userRef = useRef<AuthUser | null>(null);
+  const [sellerProfile, setSellerProfile] = useState<SellerProfileState | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [rfqCount, setRfqCount] = useState(0);
 
-  useEffect(() => {
+  const refreshCounts = useCallback(async (activeUser?: AuthUser | null) => {
+    const u = activeUser !== undefined ? activeUser : userRef.current;
+    if (!u) {
+      setSavedIds([]);
+      setRfqCount(0);
+      return;
+    }
     try {
-      const storedSaved = localStorage.getItem('alibangla_saved');
-      const storedRfqs = localStorage.getItem('alibangla_rfqs');
-      const storedImported = localStorage.getItem('alibangla_fb_products');
-      if (storedSaved) setSavedIds(JSON.parse(storedSaved));
-      if (storedRfqs) setRfqs(JSON.parse(storedRfqs));
-      if (storedImported) setImportedSellerProducts(JSON.parse(storedImported));
+      if (u.role === 'buyer') {
+        const [savedRes, rfqRes] = await Promise.all([
+          fetch('/api/bff/saved-products', { cache: 'no-store' }),
+          fetch('/api/bff/rfqs', { cache: 'no-store' }),
+        ]);
+        if (savedRes.ok) {
+          const s = await savedRes.json();
+          setSavedIds(Array.isArray(s.savedIds) ? s.savedIds : []);
+        }
+        if (rfqRes.ok) {
+          const r = await rfqRes.json();
+          setRfqCount(Array.isArray(r.rfqs) ? r.rfqs.length : 0);
+        }
+      } else if (u.role === 'seller') {
+        setSavedIds([]);
+        const rfqRes = await fetch('/api/bff/rfqs', { cache: 'no-store' });
+        if (rfqRes.ok) {
+          const r = await rfqRes.json();
+          setRfqCount(Array.isArray(r.rfqs) ? r.rfqs.length : 0);
+        }
+      }
     } catch {
-      // Ignore storage errors
+      // Ignore network errors
     }
   }, []);
 
-  const toggleSaved = (productId: string) => {
-    setSavedIds((prev) => {
-      const next = prev.includes(productId)
-        ? prev.filter((id) => id !== productId)
-        : [...prev, productId];
-      try {
-        localStorage.setItem('alibangla_saved', JSON.stringify(next));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
+  const refreshAuth = useCallback(async () => {
+    try {
+      const res = await fetch('/api/auth/me', { cache: 'no-store' });
+      const data = await res.json().catch(() => ({ user: null, sellerProfile: null }));
+      const nextUser: AuthUser | null = data.user ?? null;
+      userRef.current = nextUser;
+      setUser(nextUser);
+      setSellerProfile(data.sellerProfile ?? null);
+      await refreshCounts(nextUser);
+    } catch {
+      userRef.current = null;
+      setUser(null);
+      setSellerProfile(null);
+      setSavedIds([]);
+      setRfqCount(0);
+    } finally {
+      setAuthLoading(false);
+    }
+  }, [refreshCounts]);
+
+  useEffect(() => {
+    void refreshAuth();
+  }, [refreshAuth]);
+
+  const logout = async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } finally {
+      userRef.current = null;
+      setUser(null);
+      setSellerProfile(null);
+      setSavedIds([]);
+      setRfqCount(0);
+    }
   };
 
-  const addRfq = (item: Omit<RfqDraftItem, 'id' | 'createdAt' | 'status'>) => {
-    setRfqs((prev) => {
-      const next: RfqDraftItem[] = [
-        {
-          ...item,
-          id: `rfq-${Date.now()}`,
-          createdAt: new Date().toISOString().slice(0, 10),
-          status: 'open',
-        },
-        ...prev,
-      ];
-      try {
-        localStorage.setItem('alibangla_rfqs', JSON.stringify(next));
-      } catch {
-        // ignore
+  const toggleSaved = async (productId: string) => {
+    if (!user || user.role !== 'buyer') {
+      window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
+      return;
+    }
+    const already = savedIds.includes(productId);
+    setSavedIds((prev) =>
+      already ? prev.filter((id) => id !== productId) : [...prev, productId]
+    );
+    try {
+      const res = await fetch(`/api/bff/saved-products/${productId}`, {
+        method: already ? 'DELETE' : 'POST',
+      });
+      if (!res.ok) {
+        // Revert on server failure
+        setSavedIds((prev) =>
+          already ? [...prev, productId] : prev.filter((id) => id !== productId)
+        );
       }
-      return next;
-    });
-  };
-
-  const addImportedSellerProducts = (items: CatalogProduct[]) => {
-    setImportedSellerProducts((prev) => {
-      const existingIds = new Set(prev.map((p) => p.id));
-      const fresh = items.filter((i) => !existingIds.has(i.id));
-      const next = [...fresh, ...prev];
-      try {
-        localStorage.setItem('alibangla_fb_products', JSON.stringify(next));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
+    } catch {
+      setSavedIds((prev) =>
+        already ? [...prev, productId] : prev.filter((id) => id !== productId)
+      );
+    }
   };
 
   return (
     <MarketplaceContext.Provider
       value={{
+        user,
+        sellerProfile,
+        authLoading,
+        refreshAuth,
+        logout,
         savedIds,
+        rfqCount,
+        refreshCounts: () => refreshCounts(),
         toggleSaved,
         isSaved: (id) => savedIds.includes(id),
-        rfqs,
-        addRfq,
-        importedSellerProducts,
-        addImportedSellerProducts,
       }}
     >
       {children}

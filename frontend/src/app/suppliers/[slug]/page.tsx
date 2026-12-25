@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Building2, CheckCircle2, Clock, Factory, Globe2, MapPin, PlayCircle, Ship, Users } from 'lucide-react';
 import { fetchSupplierBySlug } from '@/lib/api';
+import { resolveMediaUrl } from '@/lib/media';
 import { VerificationBadge } from '@/components/sellers/VerificationBadge';
 import { SupplierTypeBadge } from '@/components/sellers/SupplierTypeBadge';
 import { SupplierContactBox } from '@/components/sellers/SupplierContactBox';
@@ -119,7 +120,7 @@ export default async function SupplierStorefrontPage({
           <div className="lg:col-span-5 flex flex-col justify-between gap-4">
             <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-slate-900">
               <Image
-                src={supplier.walkthroughVideoPath || '/images/promo-workshop.jpg'}
+                src={resolveMediaUrl(supplier.walkthroughVideoPath, '/images/promo-workshop.jpg')}
                 alt={`${supplier.businessName} 60-second factory walkthrough`}
                 fill
                 sizes="(max-width: 1024px) 100vw, 40vw"

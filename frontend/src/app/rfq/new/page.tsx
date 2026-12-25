@@ -2,13 +2,13 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { CheckCircle2, ClipboardList, ShieldCheck } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ClipboardList, ShieldCheck } from 'lucide-react';
 import { CATEGORIES } from '@/lib/catalog-data';
 import type { PriceBasis } from '@/lib/types';
 import { useMarketplace } from '@/components/providers/MarketplaceProvider';
 
 export default function NewOpenRfqPage() {
-  const { addRfq } = useMarketplace();
+  const { refreshCounts } = useMarketplace();
   const [title, setTitle] = useState('');
   const [categorySlug, setCategorySlug] = useState('leather-goods');
   const [targetQty, setTargetQty] = useState('200');
@@ -16,19 +16,42 @@ export default function NewOpenRfqPage() {
   const [priceBasis, setPriceBasis] = useState<PriceBasis>('FOB');
   const [destinationZip, setDestinationZip] = useState('');
   const [requirements, setRequirements] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    addRfq({
-      productTitle: title.trim(),
-      supplierName: 'Open Brief (All Verified Factories)',
-      targetQty: Math.max(1, Number(targetQty) || 100),
-      priceBasis,
-      destinationZip: destinationZip.trim() || '10001',
-      requirements: requirements.trim(),
-    });
-    setSubmitted(true);
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await fetch('/api/bff/rfqs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          rfqType: 'open',
+          title: title.trim(),
+          categorySlug,
+          targetQty: Math.max(1, Number(targetQty) || 100),
+          targetPriceUsd: targetPrice ? Number(targetPrice) : null,
+          preferredPriceBasis: priceBasis,
+          destinationZip: destinationZip.trim(),
+          requirements: requirements.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || 'Could not publish sourcing brief.');
+        setLoading(false);
+        return;
+      }
+      await refreshCounts();
+      setSubmitted(true);
+    } catch {
+      setError('Backend API unreachable.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -59,11 +82,10 @@ export default function NewOpenRfqPage() {
             <CheckCircle2 className="h-6 w-6" />
           </span>
           <h2 className="text-xl font-bold text-[var(--text-primary)]">
-            Sourcing Brief Published!
+            Sourcing Brief Saved to Database!
           </h2>
           <p className="text-sm text-[var(--text-secondary)] max-w-md mx-auto">
-            Your open RFQ is now live for verified suppliers in Bangladesh. You will receive email
-            notifications as quotes arrive.
+            Your open RFQ is now live for verified Bangladeshi suppliers.
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
             <Link
@@ -91,6 +113,13 @@ export default function NewOpenRfqPage() {
           onSubmit={handleSubmit}
           className="rounded-2xl border border-[var(--border-soft)] bg-white p-5 sm:p-8 space-y-5 shadow-xs"
         >
+          {error && (
+            <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-[var(--text-primary)]">
               Product Title / Sourcing Brief Name *
@@ -98,6 +127,7 @@ export default function NewOpenRfqPage() {
             <input
               type="text"
               required
+              minLength={3}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g., Custom 400GSM Organic Cotton Zip Hoodies with Woven Neck Label"
@@ -134,7 +164,7 @@ export default function NewOpenRfqPage() {
               >
                 <option value="FOB">FOB (Dhaka / Chattogram Port)</option>
                 <option value="EXW">EXW (Factory Gate)</option>
-                <option value="CNF">CNF (Cost & Freight)</option>
+                <option value="CNF">CNF (Cost &amp; Freight)</option>
                 <option value="DDP">DDP (Delivered Duty Paid)</option>
               </select>
             </div>
@@ -177,6 +207,7 @@ export default function NewOpenRfqPage() {
               <input
                 type="text"
                 required
+                minLength={3}
                 placeholder="e.g., 10013"
                 value={destinationZip}
                 onChange={(e) => setDestinationZip(e.target.value)}
@@ -187,11 +218,12 @@ export default function NewOpenRfqPage() {
 
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-[var(--text-primary)]">
-              Specifications, Materials, Certifications & Packaging Requirements *
+              Specifications, Materials, Certifications &amp; Packaging Requirements *
             </label>
             <textarea
               rows={5}
               required
+              minLength={10}
               value={requirements}
               onChange={(e) => setRequirements(e.target.value)}
               placeholder="Include fabric weight/leather thickness, dimensions, colorways, custom logo method, required certifications (OEKO-TEX, LWG, FDA), and whether you need a paid sample first..."
@@ -202,14 +234,15 @@ export default function NewOpenRfqPage() {
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between pt-2">
             <p className="text-xs text-[var(--text-muted)] inline-flex items-center gap-1.5">
               <ClipboardList className="h-4 w-4 text-[var(--brand-primary)]" />
-              Free to post · No middleman commissions
+              Saved directly to MariaDB · No middleman commissions
             </p>
             <button
               type="submit"
-              className="rounded-xl px-6 py-3 text-sm font-semibold text-white shadow-xs transition-opacity hover:opacity-95"
+              disabled={loading}
+              className="rounded-xl px-6 py-3 text-sm font-semibold text-white shadow-xs transition-opacity hover:opacity-95 disabled:opacity-60"
               style={{ backgroundColor: 'var(--brand-primary)' }}
             >
-              Publish Open Sourcing Brief
+              {loading ? 'Publishing...' : 'Publish Open Sourcing Brief'}
             </button>
           </div>
         </form>

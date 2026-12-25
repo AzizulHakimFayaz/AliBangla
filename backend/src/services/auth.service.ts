@@ -67,7 +67,7 @@ export async function signup(input: {
     id,
     email,
     passwordHash,
-    emailVerified: 0,
+    emailVerified: !env.SMTP_HOST ? 1 : 0,
     role: input.role,
     fullName: input.fullName.trim(),
     companyName: input.companyName?.trim() || null,

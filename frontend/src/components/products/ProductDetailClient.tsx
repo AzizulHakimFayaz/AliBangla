@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import {
   Building2,
@@ -16,6 +17,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { CatalogProduct } from '@/lib/types';
+import { resolveMediaUrl } from '@/lib/media';
 import { useMarketplace } from '@/components/providers/MarketplaceProvider';
 import { VerificationBadge } from '@/components/sellers/VerificationBadge';
 import { SupplierTypeBadge } from '@/components/sellers/SupplierTypeBadge';
@@ -23,10 +25,39 @@ import { SupplierContactBox } from '@/components/sellers/SupplierContactBox';
 import { DirectRfqModal } from '@/components/rfq/DirectRfqModal';
 
 export function ProductDetailClient({ product }: { product: CatalogProduct }) {
+  const router = useRouter();
   const [selectedImage, setSelectedImage] = useState(0);
   const [rfqOpen, setRfqOpen] = useState(false);
-  const { isSaved, toggleSaved } = useMarketplace();
+  const [messaging, setMessaging] = useState(false);
+  const { user, isSaved, toggleSaved } = useMarketplace();
   const saved = isSaved(product.id);
+
+  const handleMessageSupplier = async () => {
+    if (!user) {
+      router.push(`/login?next=${encodeURIComponent(`/products/${product.slug}`)}`);
+      return;
+    }
+    if (user.role !== 'buyer') {
+      router.push('/dashboard/seller');
+      return;
+    }
+    setMessaging(true);
+    try {
+      const res = await fetch('/api/bff/conversations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sellerId: product.sellerId, productId: product.id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.id) {
+        router.push(`/dashboard/buyer/messages?conv=${data.id}`);
+        return;
+      }
+    } finally {
+      setMessaging(false);
+    }
+    router.push('/dashboard/buyer/messages');
+  };
 
   return (
     <div className="mx-auto w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-6 sm:py-8 space-y-10">
@@ -49,7 +80,7 @@ export function ProductDetailClient({ product }: { product: CatalogProduct }) {
         <div className="lg:col-span-6 space-y-3">
           <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-card-media)]">
             <Image
-              src={product.images[selectedImage] || product.images[0]}
+              src={resolveMediaUrl(product.images[selectedImage] || product.images[0])}
               alt={product.title}
               fill
               priority
@@ -70,7 +101,13 @@ export function ProductDetailClient({ product }: { product: CatalogProduct }) {
                     : 'border-transparent hover:border-[var(--border-subtle)]'
                 }`}
               >
-                <Image src={img} alt={`${product.title} view ${i + 1}`} fill sizes="120px" className="object-cover" />
+                <Image
+                  src={resolveMediaUrl(img)}
+                  alt={`${product.title} view ${i + 1}`}
+                  fill
+                  sizes="120px"
+                  className="object-cover"
+                />
               </button>
             ))}
           </div>
@@ -182,13 +219,15 @@ export function ProductDetailClient({ product }: { product: CatalogProduct }) {
               <Send className="h-4 w-4" />
               Request Quote (RFQ)
             </button>
-            <Link
-              href="/dashboard/buyer/messages"
-              className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-white px-5 py-3 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface)] transition-colors"
+            <button
+              type="button"
+              onClick={handleMessageSupplier}
+              disabled={messaging}
+              className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-white px-5 py-3 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface)] transition-colors disabled:opacity-60"
             >
               <MessageSquare className="h-4 w-4 text-[var(--brand-primary)]" />
-              Message Supplier
-            </Link>
+              {messaging ? 'Opening Chat...' : 'Message Supplier'}
+            </button>
             <button
               type="button"
               onClick={() => toggleSaved(product.id)}
@@ -251,7 +290,7 @@ export function ProductDetailClient({ product }: { product: CatalogProduct }) {
 
           <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-slate-900">
             <Image
-              src={product.seller.walkthroughVideoPath || '/images/promo-workshop.jpg'}
+              src={resolveMediaUrl(product.seller.walkthroughVideoPath, '/images/promo-workshop.jpg')}
               alt={`${product.seller.businessName} factory walkthrough preview`}
               fill
               sizes="(max-width: 1024px) 100vw, 40vw"

@@ -3,33 +3,26 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import {
+  AlertCircle,
   CheckCircle2,
   Facebook,
+  ImagePlus,
+  Loader2,
   Plus,
   Sparkles,
   Trash2,
   Wand2,
 } from 'lucide-react';
 import { CATEGORIES } from '@/lib/catalog-data';
+import { useMarketplace } from '@/components/providers/MarketplaceProvider';
+import { uploadViaTicket } from '@/lib/upload';
 
 const BDT_PER_USD = 120;
-
-const SAMPLE_FB_POSTS = [
-  {
-    label: 'Example: Leather Bag Post (BDT)',
-    text: `🔥 Export quality 100% pure full grain leather weekender travel bag! Direct Hazaribagh factory price 4200 tk per pcs. Wholesale MOQ 50 pcs. Custom brand logo debossing available. Sample ready in 5 days. Inbox or WhatsApp for bulk order!`,
-  },
-  {
-    label: 'Example: Organic Hoodie Post (BDT)',
-    text: `400GSM heavy organic cotton pullover hoodie for US/EU export. Made in our Gazipur knitwear factory. Wholesale rate 1550 taka, minimum order 100 pcs. Custom neck label & embroidery possible. Ready for FOB Dhaka shipment.`,
-  },
-];
 
 function parseFacebookPost(raw: string) {
   const cleanText = raw.replace(/[🔥✅✨💯👉📩📞]/g, '').replace(/\s+/g, ' ').trim();
   const lower = cleanText.toLowerCase();
 
-  // Detect Category
   let category = 'leather-goods';
   if (/jute|seagrass|hogla|eco\s*bag|tote/.test(lower)) category = 'jute-eco';
   else if (/hoodie|t-?shirt|tee|cotton|knit|apparel|garment|fleece|gsm/.test(lower))
@@ -37,21 +30,15 @@ function parseFacebookPost(raw: string) {
   else if (/ceramic|mug|stoneware|terracotta|vase|pottery|clay/.test(lower)) category = 'ceramics';
   else if (/bamboo|cane|rattan|lamp|handicraft|basket|decor/.test(lower)) category = 'handicrafts';
 
-  // Detect MOQ
   const moqMatch = lower.match(/(?:moq|minimum\s*order|min)\s*[:\-]?\s*(\d{2,5})/);
   const moq = moqMatch ? Math.max(10, Number(moqMatch[1])) : 50;
 
-  // Detect Price (USD or BDT)
   let baseUsd = 18.0;
   const usdMatch = raw.match(/\$\s*(\d+(?:\.\d{1,2})?)/);
   const bdtMatch = lower.match(/(\d{3,6})\s*(?:tk|taka|bdt|৳)/);
-  if (usdMatch) {
-    baseUsd = Math.max(1, Number(usdMatch[1]));
-  } else if (bdtMatch) {
-    baseUsd = Math.max(1.5, Number((Number(bdtMatch[1]) / BDT_PER_USD).toFixed(2)));
-  }
+  if (usdMatch) baseUsd = Math.max(1, Number(usdMatch[1]));
+  else if (bdtMatch) baseUsd = Math.max(1.5, Number((Number(bdtMatch[1]) / BDT_PER_USD).toFixed(2)));
 
-  // Detect Materials
   const materialHits: string[] = [];
   if (/full\s*grain|leather|cowhide|buffalo/.test(lower)) materialHits.push('Full-grain leather');
   if (/organic\s*cotton|400\s*gsm|cotton|fleece/.test(lower))
@@ -59,45 +46,30 @@ function parseFacebookPost(raw: string) {
   if (/jute/.test(lower)) materialHits.push('100% natural Bangladeshi jute');
   if (/ceramic|stoneware|terracotta/.test(lower)) materialHits.push('High-fired stoneware / clay');
   if (/bamboo|cane|rattan/.test(lower)) materialHits.push('Natural bamboo & rattan cane');
-  const materials =
-    materialHits.length > 0 ? materialHits.join(', ') : 'Export-grade Bangladeshi materials';
 
-  // Extract clean first sentence as Title
   const firstSentence = cleanText.split(/[.!\n]/)[0]?.trim() || 'Wholesale Export Product';
-  const title = firstSentence
-    .replace(/^export quality\s*/i, '')
-    .replace(/^\d+%\s*/i, '')
-    .slice(0, 110);
-
-  const customBranding = /custom|logo|brand|oem|label|embroidery|deboss/.test(lower);
-  const sampleAvailable = /sample/.test(lower);
-  const orderMode = /ready\s*stock|ready\s*to\s*ship|in\s*stock/.test(lower)
-    ? 'ready_to_ship'
-    : 'made_to_order';
+  const title = firstSentence.replace(/^export quality\s*/i, '').slice(0, 110);
 
   return {
     title: title.charAt(0).toUpperCase() + title.slice(1),
     category,
-    materials,
+    materials: materialHits.join(', ') || 'Export-grade Bangladeshi materials',
     description: cleanText,
     moq,
-    customBranding,
-    sampleAvailable,
-    orderMode,
+    customBranding: /custom|logo|brand|oem|label|embroidery|deboss/.test(lower),
+    sampleAvailable: /sample/.test(lower),
+    orderMode: /ready\s*stock|ready\s*to\s*ship|in\s*stock/.test(lower)
+      ? 'ready_to_ship'
+      : 'made_to_order',
     tiers: [
       { minQty: moq, maxQty: String(moq * 3 - 1), unitPriceUsd: baseUsd.toFixed(2) },
-      {
-        minQty: moq * 3,
-        maxQty: String(moq * 10 - 1),
-        unitPriceUsd: (baseUsd * 0.9).toFixed(2),
-      },
-      { minQty: moq * 10, maxQty: '', unitPriceUsd: (baseUsd * 0.82).toFixed(2) },
+      { minQty: moq * 3, maxQty: '', unitPriceUsd: (baseUsd * 0.88).toFixed(2) },
     ],
-    detectedBdt: bdtMatch ? Number(bdtMatch[1]) : null,
   };
 }
 
 export default function NewProductPage() {
+  const { sellerProfile } = useMarketplace();
   const [mode, setMode] = useState<'manual' | 'facebook'>('manual');
   const [fbRaw, setFbRaw] = useState('');
   const [importNotice, setImportNotice] = useState<string | null>(null);
@@ -111,31 +83,78 @@ export default function NewProductPage() {
   const [moq, setMoq] = useState(50);
   const [leadTimeDays, setLeadTimeDays] = useState(21);
   const [sampleAvailable, setSampleAvailable] = useState(true);
+  const [samplePriceUsd, setSamplePriceUsd] = useState('25');
   const [customBranding, setCustomBranding] = useState(true);
+  const [imageFileIds, setImageFileIds] = useState<string[]>([]);
+  const [uploadingImg, setUploadingImg] = useState(false);
   const [tiers, setTiers] = useState([
     { minQty: 50, maxQty: '149', unitPriceUsd: '28.00' },
     { minQty: 150, maxQty: '', unitPriceUsd: '24.50' },
   ]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
-  const handleImportFacebook = () => {
-    if (!fbRaw.trim()) return;
-    const parsed = parseFacebookPost(fbRaw);
-    setTitle(parsed.title);
-    setCategory(parsed.category);
-    setMaterials(parsed.materials);
-    setDescription(parsed.description);
-    setMoq(parsed.moq);
-    setOrderMode(parsed.orderMode);
-    setCustomBranding(parsed.customBranding);
-    setSampleAvailable(parsed.sampleAvailable);
-    setTiers(parsed.tiers);
-    setImportNotice(
-      parsed.detectedBdt
-        ? `Imported as Draft! Converted ৳${parsed.detectedBdt} BDT (~$${(parsed.detectedBdt / BDT_PER_USD).toFixed(2)} USD at 120 BDT/USD) into 3 wholesale tiers. Review and adjust before publishing.`
-        : 'Imported as Draft! Review the extracted English fields, MOQ, and USD price tiers below before publishing.'
-    );
-    setMode('manual');
+  const handleUploadImage = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setError(null);
+    setUploadingImg(true);
+    try {
+      const uploadedIds: string[] = [];
+      for (const file of Array.from(files)) {
+        const res = await uploadViaTicket(file, 'product_image');
+        uploadedIds.push(res.fileId);
+      }
+      setImageFileIds((prev) => [...prev, ...uploadedIds]);
+    } catch (err: any) {
+      setError(err?.message || 'Image upload failed');
+    } finally {
+      setUploadingImg(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSaving(true);
+    try {
+      const canPublish = (sellerProfile?.verificationLevel ?? 0) >= 1;
+      const res = await fetch('/api/bff/seller/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: title.trim(),
+          categorySlug: category,
+          description: description.trim(),
+          materials: materials.trim(),
+          moq: Number(moq),
+          priceBasis,
+          leadTimeDays: Number(leadTimeDays),
+          sampleAvailable,
+          samplePriceUsd: sampleAvailable && samplePriceUsd ? Number(samplePriceUsd) : null,
+          customBranding,
+          orderMode,
+          status: canPublish ? 'active' : 'draft',
+          imageFileIds,
+          priceTiers: tiers.map((t) => ({
+            minQty: Number(t.minQty),
+            maxQty: t.maxQty ? Number(t.maxQty) : null,
+            unitPriceUsd: Number(t.unitPriceUsd),
+          })),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || 'Could not save product to MariaDB.');
+        setSaving(false);
+        return;
+      }
+      setSaved(true);
+    } catch {
+      setError('Backend API unreachable.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const addTier = () => {
@@ -152,19 +171,16 @@ export default function NewProductPage() {
             Add Structured Wholesale Product
           </h1>
           <p className="text-xs sm:text-sm text-[var(--text-muted)]">
-            Fill out manually or paste a Facebook / WhatsApp sales post to auto-extract USD tiers.
+            Saves directly into your MariaDB `products` and `product_price_tiers` tables.
           </p>
         </div>
 
-        {/* Mode Switcher */}
         <div className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-white p-1 self-start">
           <button
             type="button"
             onClick={() => setMode('manual')}
-            className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
-              mode === 'manual'
-                ? 'bg-[var(--brand-primary)] text-white'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            className={`rounded-lg px-3.5 py-2 text-xs font-semibold ${
+              mode === 'manual' ? 'bg-[var(--brand-primary)] text-white' : 'text-[var(--text-secondary)]'
             }`}
           >
             Listing Form
@@ -172,14 +188,12 @@ export default function NewProductPage() {
           <button
             type="button"
             onClick={() => setMode('facebook')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
-              mode === 'facebook'
-                ? 'bg-[#1877F2] text-white'
-                : 'text-[var(--text-secondary)] hover:text-[#1877F2]'
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold ${
+              mode === 'facebook' ? 'bg-[#1877F2] text-white' : 'text-[var(--text-secondary)]'
             }`}
           >
             <Facebook className="h-3.5 w-3.5" />
-            Import from Facebook Post
+            Paste Facebook Post
           </button>
         </div>
       </div>
@@ -187,105 +201,83 @@ export default function NewProductPage() {
       {saved ? (
         <div className="rounded-2xl border border-[var(--border-soft)] bg-white p-8 text-center space-y-3">
           <CheckCircle2 className="mx-auto h-10 w-10 text-[var(--brand-primary)]" />
-          <h2 className="text-lg font-bold">Wholesale Product Saved</h2>
+          <h2 className="text-lg font-bold">Product Saved to MariaDB</h2>
           <p className="text-sm text-[var(--text-secondary)]">
-            Your structured listing and USD price tiers are ready for US buyer discovery.
+            {(sellerProfile?.verificationLevel ?? 0) >= 1
+              ? 'Your listing is now live in the wholesale catalog.'
+              : 'Saved as a Draft (will go live once your Level 1 verification is approved).'}
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              setSaved(false);
-              setImportNotice(null);
-            }}
-            className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs font-semibold"
+          <Link
+            href="/dashboard/seller"
+            className="inline-block rounded-xl px-5 py-2.5 text-sm font-semibold text-white"
+            style={{ backgroundColor: 'var(--brand-primary)' }}
           >
-            Add Another Product
-          </button>
+            View Seller Portal
+          </Link>
         </div>
       ) : mode === 'facebook' ? (
         <div className="rounded-2xl border border-[var(--border-soft)] bg-white p-6 sm:p-8 space-y-5">
           <div className="flex flex-col gap-3 rounded-xl border border-blue-100 bg-blue-50/70 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#1877F2] text-white">
-                <Facebook className="h-5 w-5" />
-              </span>
-              <div>
-                <p className="text-sm font-bold text-slate-900">
-                  Quick Import from Facebook Page / WhatsApp Post
-                </p>
-                <p className="text-xs text-slate-600">
-                  Paste your existing Bangla, Banglish, or English post below. We automatically
-                  extract the title, category, materials, MOQ, and convert BDT prices to estimated
-                  USD wholesale tiers as a draft.
-                </p>
-              </div>
-            </div>
+            <p className="text-xs text-slate-700">
+              Paste your Facebook post caption to pre-fill the form below, or connect your real
+              Facebook Page for automatic sync.
+            </p>
             <Link
               href="/dashboard/seller/facebook"
-              className="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-[#1877F2] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#166FE5]"
+              className="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-[#1877F2] px-3.5 py-2 text-xs font-semibold text-white"
             >
               <Facebook className="h-3.5 w-3.5" />
-              Auto-Connect Facebook Page →
+              Connect Real Facebook Page →
             </Link>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-[var(--text-muted)]">Try a sample post:</span>
-            {SAMPLE_FB_POSTS.map((s) => (
-              <button
-                key={s.label}
-                type="button"
-                onClick={() => setFbRaw(s.text)}
-                className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--brand-primary)]"
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-[var(--text-primary)]">
-              Paste Facebook Page Post Caption
-            </label>
-            <textarea
-              rows={6}
-              value={fbRaw}
-              onChange={(e) => setFbRaw(e.target.value)}
-              placeholder="Paste your Facebook product post text here (including BDT or USD price, MOQ, materials)..."
-              className="w-full rounded-xl border border-[var(--border-subtle)] px-3.5 py-3 text-sm"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-[var(--text-muted)]">
-              Always imported as an editable draft—nothing publishes to US buyers without your review.
-            </p>
-            <button
-              type="button"
-              onClick={handleImportFacebook}
-              disabled={!fbRaw.trim()}
-              className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50"
-              style={{ backgroundColor: 'var(--brand-primary)' }}
-            >
-              <Wand2 className="h-4 w-4" />
-              Parse &amp; Auto-Fill Listing
-            </button>
-          </div>
+          <textarea
+            rows={6}
+            value={fbRaw}
+            onChange={(e) => setFbRaw(e.target.value)}
+            placeholder="Paste your Facebook product post text here..."
+            className="w-full rounded-xl border border-[var(--border-subtle)] px-3.5 py-3 text-sm"
+          />
+          <button
+            type="button"
+            disabled={!fbRaw.trim()}
+            onClick={() => {
+              const p = parseFacebookPost(fbRaw);
+              setTitle(p.title);
+              setCategory(p.category);
+              setMaterials(p.materials);
+              setDescription(p.description);
+              setMoq(p.moq);
+              setOrderMode(p.orderMode);
+              setCustomBranding(p.customBranding);
+              setSampleAvailable(p.sampleAvailable);
+              setTiers(p.tiers);
+              setImportNotice('Extracted fields from your post—review and save below.');
+              setMode('manual');
+            }}
+            className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+            style={{ backgroundColor: 'var(--brand-primary)' }}
+          >
+            <Wand2 className="h-4 w-4" />
+            Parse &amp; Pre-Fill Form
+          </button>
         </div>
       ) : (
         <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            setSaved(true);
-          }}
+          onSubmit={handleSubmit}
           className="rounded-2xl border border-[var(--border-soft)] bg-white p-6 sm:p-8 space-y-5"
         >
+          {error && (
+            <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
           {importNotice && (
             <div
-              className="flex items-start gap-2.5 rounded-xl border border-[#CFE0D6] p-3.5 text-xs text-[var(--text-primary)]"
+              className="flex items-start gap-2 rounded-xl border border-[#CFE0D6] p-3 text-xs"
               style={{ backgroundColor: 'var(--bg-sage-tint)' }}
             >
-              <Sparkles className="h-4 w-4 shrink-0 text-[var(--brand-primary)] mt-0.5" />
+              <Sparkles className="h-4 w-4 shrink-0 text-[var(--brand-primary)]" />
               <span>{importNotice}</span>
             </div>
           )}
@@ -295,9 +287,9 @@ export default function NewProductPage() {
             <input
               type="text"
               required
+              minLength={3}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g., Full-Grain Vegetable-Tanned Leather Weekender Bag"
               className="w-full rounded-lg border border-[var(--border-subtle)] px-3.5 py-2.5 text-sm"
             />
           </div>
@@ -334,7 +326,13 @@ export default function NewProductPage() {
                 type="number"
                 min={1}
                 value={moq}
-                onChange={(e) => setMoq(Number(e.target.value))}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  setMoq(val);
+                  setTiers((prev) =>
+                    prev.map((t, i) => (i === 0 ? { ...t, minQty: val } : t))
+                  );
+                }}
                 className="tabular-nums w-full rounded-lg border border-[var(--border-subtle)] px-3 py-2 text-sm"
               />
             </div>
@@ -353,20 +351,20 @@ export default function NewProductPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="sm:col-span-2">
               <label className="mb-1 block text-xs font-semibold">Materials *</label>
               <input
                 type="text"
                 required
+                minLength={2}
                 value={materials}
                 onChange={(e) => setMaterials(e.target.value)}
-                placeholder="e.g., Full-grain cowhide leather, YKK brass zippers"
                 className="w-full rounded-lg border border-[var(--border-subtle)] px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold">Production Lead Time (days) *</label>
+              <label className="mb-1 block text-xs font-semibold">Lead Time (days) *</label>
               <input
                 type="number"
                 min={1}
@@ -379,40 +377,81 @@ export default function NewProductPage() {
 
           <div>
             <label className="mb-1 block text-xs font-semibold">
-              US Buyer Product Description *
+              Product Description (min 20 chars) *
             </label>
             <textarea
               rows={4}
               required
+              minLength={20}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Describe dimensions, weight/GSM, packaging, and private label options..."
               className="w-full rounded-lg border border-[var(--border-subtle)] px-3 py-2 text-sm"
             />
           </div>
 
-          <div className="flex flex-wrap gap-5 text-xs font-medium text-[var(--text-primary)]">
-            <label className="inline-flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={sampleAvailable}
-                onChange={(e) => setSampleAvailable(e.target.checked)}
-                className="h-4 w-4 rounded accent-[var(--brand-primary)]"
-              />
-              Paid Sample Available
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 items-center">
+            <div className="flex flex-wrap gap-4 text-xs font-medium">
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={sampleAvailable}
+                  onChange={(e) => setSampleAvailable(e.target.checked)}
+                  className="h-4 w-4 rounded accent-[var(--brand-primary)]"
+                />
+                Sample Available
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={customBranding}
+                  onChange={(e) => setCustomBranding(e.target.checked)}
+                  className="h-4 w-4 rounded accent-[var(--brand-primary)]"
+                />
+                Private Label Ready
+              </label>
+            </div>
+            {sampleAvailable && (
+              <div>
+                <label className="mb-1 block text-xs font-semibold">Sample Price (USD)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  value={samplePriceUsd}
+                  onChange={(e) => setSamplePriceUsd(e.target.value)}
+                  className="tabular-nums w-full rounded-lg border border-[var(--border-subtle)] px-3 py-2 text-sm"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Product Photos Upload */}
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold">
+              Product Photos (JPG / PNG / WebP, max 5 MB each)
             </label>
-            <label className="inline-flex items-center gap-2 cursor-pointer">
+            <label className="flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-[var(--border-subtle)] px-4 py-4 hover:border-[var(--brand-primary)]">
+              {uploadingImg ? (
+                <Loader2 className="h-5 w-5 animate-spin text-[var(--brand-primary)]" />
+              ) : (
+                <ImagePlus className="h-5 w-5 text-[var(--brand-primary)]" />
+              )}
+              <span className="text-xs font-medium text-[var(--text-secondary)]">
+                {imageFileIds.length > 0
+                  ? `${imageFileIds.length} photo(s) uploaded to backend/uploads/public`
+                  : 'Click to upload product photos'}
+              </span>
               <input
-                type="checkbox"
-                checked={customBranding}
-                onChange={(e) => setCustomBranding(e.target.checked)}
-                className="h-4 w-4 rounded accent-[var(--brand-primary)]"
+                type="file"
+                multiple
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => void handleUploadImage(e.target.files)}
+                className="hidden"
               />
-              Private Label / Custom Logo Ready
             </label>
           </div>
 
-          {/* Dynamic USD Price Tiers */}
+          {/* Price Tiers */}
           <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] p-4 space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--text-primary)]">
@@ -426,7 +465,6 @@ export default function NewProductPage() {
                 <Plus className="h-3.5 w-3.5" /> Add Tier
               </button>
             </div>
-
             {tiers.map((tier, idx) => (
               <div key={idx} className="grid grid-cols-12 gap-2 items-center">
                 <input
@@ -437,7 +475,6 @@ export default function NewProductPage() {
                     copy[idx].minQty = Number(e.target.value);
                     setTiers(copy);
                   }}
-                  placeholder="Min Qty"
                   className="col-span-4 tabular-nums rounded-lg border border-[var(--border-subtle)] bg-white px-2.5 py-2 text-xs"
                 />
                 <input
@@ -460,7 +497,6 @@ export default function NewProductPage() {
                     copy[idx].unitPriceUsd = e.target.value;
                     setTiers(copy);
                   }}
-                  placeholder="USD"
                   className="col-span-3 tabular-nums rounded-lg border border-[var(--border-subtle)] bg-white px-2.5 py-2 text-xs"
                 />
                 <button
@@ -478,10 +514,11 @@ export default function NewProductPage() {
 
           <button
             type="submit"
-            className="rounded-xl px-6 py-2.5 text-sm font-semibold text-white"
+            disabled={saving}
+            className="rounded-xl px-6 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
             style={{ backgroundColor: 'var(--brand-primary)' }}
           >
-            Publish Wholesale Product
+            {saving ? 'Saving to MariaDB...' : 'Save Wholesale Product'}
           </button>
         </form>
       )}

@@ -4,7 +4,7 @@ import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import multer from 'multer';
-import { and, desc, eq, gt, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, or, sql } from 'drizzle-orm';
 import { env, uploadCorsOrigins } from './config/env.js';
 import { db } from './db/index.js';
 import {
@@ -367,6 +367,47 @@ export function createApp() {
     }
   });
 
+  const serializeProduct = (
+    p: typeof products.$inferSelect,
+    sellerRow: typeof sellerProfiles.$inferSelect,
+    catNameMap: Map<string, string>,
+    tiers: Array<typeof productPriceTiers.$inferSelect> = []
+  ) => ({
+    id: p.id,
+    sellerId: p.sellerId,
+    title: p.title,
+    slug: p.slug,
+    categorySlug: p.categorySlug,
+    categoryName: catNameMap.get(p.categorySlug) ?? p.categorySlug,
+    description: p.description,
+    materials: p.materials,
+    moq: p.moq,
+    minPriceUsd: p.minPriceUsd ? Number(p.minPriceUsd) : 0,
+    maxPriceUsd: p.maxPriceUsd ? Number(p.maxPriceUsd) : 0,
+    priceBasis: p.priceBasis,
+    leadTimeDays: p.leadTimeDays,
+    sampleAvailable: Boolean(p.sampleAvailable),
+    samplePriceUsd: p.samplePriceUsd !== null ? Number(p.samplePriceUsd) : null,
+    customBranding: Boolean(p.customBranding),
+    orderMode: p.orderMode,
+    images: p.images ?? [],
+    status: p.status,
+    badge:
+      p.orderMode === 'ready_to_ship'
+        ? 'Ready to Ship'
+        : sellerRow.verificationLevel >= 3
+          ? 'Level 3 Video'
+          : sellerRow.verificationLevel === 2
+            ? 'Level 2 Docs'
+            : 'Verified',
+    priceTiers: tiers.map((t) => ({
+      minQty: t.minQty,
+      maxQty: t.maxQty,
+      unitPriceUsd: Number(t.unitPriceUsd),
+    })),
+    seller: toPublicSeller(sellerRow),
+  });
+
   app.get('/api/products', async (req, res, next) => {
     try {
       const q = String(req.query.q || '').trim();
@@ -403,16 +444,38 @@ export function createApp() {
         }
       }
 
-      const rows = await db
-        .select({ product: products, seller: sellerProfiles })
-        .from(products)
-        .innerJoin(sellerProfiles, eq(products.sellerId, sellerProfiles.id))
-        .where(and(...conditions))
-        .orderBy(desc(products.createdAt))
-        .limit(48);
+      const [rows, catRows] = await Promise.all([
+        db
+          .select({ product: products, seller: sellerProfiles })
+          .from(products)
+          .innerJoin(sellerProfiles, eq(products.sellerId, sellerProfiles.id))
+          .where(and(...conditions))
+          .orderBy(desc(products.createdAt))
+          .limit(60),
+        db.select().from(categories),
+      ]);
+
+      const catMap = new Map(catRows.map((c) => [c.slug, c.name]));
+      const prodIds = rows.map((r) => r.product.id);
+      const allTiers =
+        prodIds.length > 0
+          ? await db
+              .select()
+              .from(productPriceTiers)
+              .where(inArray(productPriceTiers.productId, prodIds))
+              .orderBy(productPriceTiers.minQty)
+          : [];
+      const tiersByProd = new Map<string, Array<typeof productPriceTiers.$inferSelect>>();
+      for (const t of allTiers) {
+        const arr = tiersByProd.get(t.productId) ?? [];
+        arr.push(t);
+        tiersByProd.set(t.productId, arr);
+      }
 
       res.json({
-        products: rows.map((r) => ({ ...r.product, seller: toPublicSeller(r.seller) })),
+        products: rows.map((r) =>
+          serializeProduct(r.product, r.seller, catMap, tiersByProd.get(r.product.id) ?? [])
+        ),
       });
     } catch (err) {
       next(err);
@@ -427,7 +490,7 @@ export function createApp() {
         .innerJoin(sellerProfiles, eq(products.sellerId, sellerProfiles.id))
         .where(
           and(
-            eq(products.slug, req.params.slug),
+            eq(products.slug, String(req.params.slug)),
             eq(products.status, 'active'),
             eq(sellerProfiles.isPublished, 1),
             sql`${sellerProfiles.verificationLevel} >= 1`
@@ -437,21 +500,25 @@ export function createApp() {
 
       if (!row) throw new HttpError(404, 'Product not found');
 
-      const tiers = await db
-        .select()
-        .from(productPriceTiers)
-        .where(eq(productPriceTiers.productId, row.product.id))
-        .orderBy(productPriceTiers.minQty);
+      const [tiers, catRows] = await Promise.all([
+        db
+          .select()
+          .from(productPriceTiers)
+          .where(eq(productPriceTiers.productId, row.product.id))
+          .orderBy(productPriceTiers.minQty),
+        db.select().from(categories),
+      ]);
+      const catMap = new Map(catRows.map((c) => [c.slug, c.name]));
 
       res.json({
-        product: { ...row.product, priceTiers: tiers, seller: toPublicSeller(row.seller) },
+        product: serializeProduct(row.product, row.seller, catMap, tiers),
       });
     } catch (err) {
       next(err);
     }
   });
 
-  // Verified Company / Factory Directory Search (search by company, city, or product manufactured)
+  // Verified Company / Factory Directory Search
   app.get('/api/suppliers', async (req, res, next) => {
     try {
       const q = String(req.query.q || '').trim();
@@ -472,12 +539,16 @@ export function createApp() {
         );
       }
 
-      const sellers = await db
-        .select()
-        .from(sellerProfiles)
-        .where(and(...conditions))
-        .orderBy(desc(sellerProfiles.verificationLevel), desc(sellerProfiles.createdAt))
-        .limit(48);
+      const [sellers, catRows] = await Promise.all([
+        db
+          .select()
+          .from(sellerProfiles)
+          .where(and(...conditions))
+          .orderBy(desc(sellerProfiles.verificationLevel), desc(sellerProfiles.createdAt))
+          .limit(48),
+        db.select().from(categories),
+      ]);
+      const catMap = new Map(catRows.map((c) => [c.slug, c.name]));
 
       const result = await Promise.all(
         sellers.map(async (s) => {
@@ -487,7 +558,11 @@ export function createApp() {
             .where(and(eq(products.sellerId, s.id), eq(products.status, 'active')))
             .orderBy(desc(products.createdAt))
             .limit(3);
-          return { ...toPublicSeller(s), featuredProducts: sampleProducts };
+          return {
+            ...toPublicSeller(s),
+            mainProducts: sampleProducts.map((p) => p.title),
+            featuredProducts: sampleProducts.map((p) => serializeProduct(p, s, catMap, [])),
+          };
         })
       );
 
@@ -504,7 +579,7 @@ export function createApp() {
         .from(sellerProfiles)
         .where(
           and(
-            eq(sellerProfiles.slug, req.params.slug),
+            eq(sellerProfiles.slug, String(req.params.slug)),
             eq(sellerProfiles.isPublished, 1),
             sql`${sellerProfiles.verificationLevel} >= 1`
           )
@@ -513,13 +588,23 @@ export function createApp() {
 
       if (!seller) throw new HttpError(404, 'Supplier not found');
 
-      const sellerProducts = await db
-        .select()
-        .from(products)
-        .where(and(eq(products.sellerId, seller.id), eq(products.status, 'active')))
-        .orderBy(desc(products.createdAt));
+      const [sellerProducts, catRows] = await Promise.all([
+        db
+          .select()
+          .from(products)
+          .where(and(eq(products.sellerId, seller.id), eq(products.status, 'active')))
+          .orderBy(desc(products.createdAt)),
+        db.select().from(categories),
+      ]);
+      const catMap = new Map(catRows.map((c) => [c.slug, c.name]));
 
-      res.json({ supplier: toPublicSeller(seller), products: sellerProducts });
+      res.json({
+        supplier: {
+          ...toPublicSeller(seller),
+          mainProducts: sellerProducts.map((p) => p.title),
+        },
+        products: sellerProducts.map((p) => serializeProduct(p, seller, catMap, [])),
+      });
     } catch (err) {
       next(err);
     }
@@ -604,6 +689,106 @@ export function createApp() {
     }
   });
 
+  app.get('/api/seller/products', authenticate, requireRole('seller'), async (req, res, next) => {
+    try {
+      const [seller] = await db
+        .select()
+        .from(sellerProfiles)
+        .where(eq(sellerProfiles.userId, req.user!.sub))
+        .limit(1);
+      if (!seller) {
+        res.json({ products: [] });
+        return;
+      }
+      const [rows, catRows] = await Promise.all([
+        db
+          .select()
+          .from(products)
+          .where(eq(products.sellerId, seller.id))
+          .orderBy(desc(products.createdAt)),
+        db.select().from(categories),
+      ]);
+      const catMap = new Map(catRows.map((c) => [c.slug, c.name]));
+      res.json({ products: rows.map((p) => serializeProduct(p, seller, catMap, [])) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get('/api/verifications/docs', authenticate, requireRole('seller'), async (req, res, next) => {
+    try {
+      const [seller] = await db
+        .select({ id: sellerProfiles.id })
+        .from(sellerProfiles)
+        .where(eq(sellerProfiles.userId, req.user!.sub))
+        .limit(1);
+      if (!seller) {
+        res.json({ docs: [] });
+        return;
+      }
+      const docs = await db
+        .select()
+        .from(verificationDocs)
+        .where(eq(verificationDocs.sellerId, seller.id))
+        .orderBy(desc(verificationDocs.createdAt));
+      res.json({ docs });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post('/api/verifications/docs', authenticate, requireRole('seller'), async (req, res, next) => {
+    try {
+      const docType = String(req.body?.docType || '');
+      const fileId = String(req.body?.fileId || '');
+      if (!['nid', 'trade_license', 'bin_tin', 'erc', 'walkthrough_video'].includes(docType)) {
+        throw new HttpError(400, 'Invalid docType');
+      }
+      const [seller] = await db
+        .select({ id: sellerProfiles.id })
+        .from(sellerProfiles)
+        .where(eq(sellerProfiles.userId, req.user!.sub))
+        .limit(1);
+      if (!seller) throw new HttpError(400, 'Complete Step 1 of seller onboarding first');
+
+      const [file] = await db
+        .select()
+        .from(uploadedFiles)
+        .where(and(eq(uploadedFiles.id, fileId), eq(uploadedFiles.ownerUserId, req.user!.sub)))
+        .limit(1);
+      if (!file) throw new HttpError(400, 'Uploaded file not found');
+
+      // Supersede any previous pending doc of the same type
+      await db
+        .update(verificationDocs)
+        .set({ status: 'rejected', reviewerNotes: 'Superseded by newer submission' })
+        .where(
+          and(
+            eq(verificationDocs.sellerId, seller.id),
+            sql`${verificationDocs.docType} = ${docType}`,
+            eq(verificationDocs.status, 'pending')
+          )
+        );
+
+      const id = newId();
+      await db.insert(verificationDocs).values({
+        id,
+        sellerId: seller.id,
+        docType: docType as any,
+        storagePath: file.storagePath,
+        status: 'pending',
+      });
+      await db
+        .update(uploadedFiles)
+        .set({ attachedAt: new Date() })
+        .where(eq(uploadedFiles.id, file.id));
+
+      res.status(201).json({ id, docType, status: 'pending' });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   app.post('/api/seller/products', authenticate, requireRole('seller'), async (req, res, next) => {
     try {
       const data = productSchema.parse(req.body);
@@ -681,6 +866,28 @@ export function createApp() {
   });
 
   // --- RFQs, QUOTES & SAVED PRODUCTS ---
+  app.get('/api/saved-products', authenticate, requireRole('buyer'), async (req, res, next) => {
+    try {
+      const [rows, catRows] = await Promise.all([
+        db
+          .select({ product: products, seller: sellerProfiles })
+          .from(savedProducts)
+          .innerJoin(products, eq(savedProducts.productId, products.id))
+          .innerJoin(sellerProfiles, eq(products.sellerId, sellerProfiles.id))
+          .where(eq(savedProducts.buyerId, req.user!.sub))
+          .orderBy(desc(savedProducts.createdAt)),
+        db.select().from(categories),
+      ]);
+      const catMap = new Map(catRows.map((c) => [c.slug, c.name]));
+      res.json({
+        savedIds: rows.map((r) => r.product.id),
+        products: rows.map((r) => serializeProduct(r.product, r.seller, catMap, [])),
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   app.post(
     '/api/saved-products/:productId',
     authenticate,
@@ -697,6 +904,101 @@ export function createApp() {
       }
     }
   );
+
+  app.delete(
+    '/api/saved-products/:productId',
+    authenticate,
+    requireRole('buyer'),
+    async (req, res, next) => {
+      try {
+        await db
+          .delete(savedProducts)
+          .where(
+            and(
+              eq(savedProducts.buyerId, req.user!.sub),
+              eq(savedProducts.productId, String(req.params.productId))
+            )
+          );
+        res.json({ saved: false });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  app.get('/api/rfqs', authenticate, async (req, res, next) => {
+    try {
+      if (req.user!.role === 'buyer') {
+        const rows = await db
+          .select({ rfq: rfqs, targetSeller: sellerProfiles })
+          .from(rfqs)
+          .leftJoin(sellerProfiles, eq(rfqs.targetSellerId, sellerProfiles.id))
+          .where(eq(rfqs.buyerId, req.user!.sub))
+          .orderBy(desc(rfqs.createdAt));
+
+        const rfqIds = rows.map((r) => r.rfq.id);
+        const quotes =
+          rfqIds.length > 0
+            ? await db
+                .select({ quote: rfqQuotes, seller: sellerProfiles })
+                .from(rfqQuotes)
+                .innerJoin(sellerProfiles, eq(rfqQuotes.sellerId, sellerProfiles.id))
+                .where(inArray(rfqQuotes.rfqId, rfqIds))
+            : [];
+
+        res.json({
+          rfqs: rows.map((r) => ({
+            ...r.rfq,
+            targetPriceUsd: r.rfq.targetPriceUsd ? Number(r.rfq.targetPriceUsd) : null,
+            supplierName: r.targetSeller
+              ? r.targetSeller.businessName
+              : 'Open Brief (All Verified Factories)',
+            quotes: quotes
+              .filter((q) => q.quote.rfqId === r.rfq.id)
+              .map((q) => ({
+                ...q.quote,
+                quotedUnitPriceUsd: Number(q.quote.quotedUnitPriceUsd),
+                shippingEstimateUsd: q.quote.shippingEstimateUsd
+                  ? Number(q.quote.shippingEstimateUsd)
+                  : null,
+                sellerName: q.seller.businessName,
+                sellerSlug: q.seller.slug,
+              })),
+          })),
+        });
+        return;
+      }
+
+      if (req.user!.role === 'seller') {
+        const [seller] = await db
+          .select()
+          .from(sellerProfiles)
+          .where(eq(sellerProfiles.userId, req.user!.sub))
+          .limit(1);
+        if (!seller || seller.verificationLevel < 1) {
+          res.json({ rfqs: [] });
+          return;
+        }
+        const rows = await db
+          .select()
+          .from(rfqs)
+          .where(
+            or(
+              eq(rfqs.targetSellerId, seller.id),
+              and(eq(rfqs.rfqType, 'open'), sql`${rfqs.status} IN ('open', 'quoted')`)
+            )
+          )
+          .orderBy(desc(rfqs.createdAt));
+        res.json({ rfqs: rows });
+        return;
+      }
+
+      const allRows = await db.select().from(rfqs).orderBy(desc(rfqs.createdAt)).limit(50);
+      res.json({ rfqs: allRows });
+    } catch (err) {
+      next(err);
+    }
+  });
 
   app.post(
     '/api/rfqs',
@@ -780,6 +1082,139 @@ export function createApp() {
   );
 
   // --- MESSAGING (POLLING WITH MONOTONIC SEQ + EXPLICIT READ) ---
+  app.get('/api/conversations', authenticate, async (req, res, next) => {
+    try {
+      let rows;
+      if (req.user!.role === 'seller') {
+        const [seller] = await db
+          .select({ id: sellerProfiles.id })
+          .from(sellerProfiles)
+          .where(eq(sellerProfiles.userId, req.user!.sub))
+          .limit(1);
+        if (!seller) {
+          res.json({ conversations: [] });
+          return;
+        }
+        rows = await db
+          .select({ conv: conversations, buyer: users, seller: sellerProfiles, product: products })
+          .from(conversations)
+          .innerJoin(users, eq(conversations.buyerId, users.id))
+          .innerJoin(sellerProfiles, eq(conversations.sellerId, sellerProfiles.id))
+          .leftJoin(products, eq(conversations.productId, products.id))
+          .where(eq(conversations.sellerId, seller.id))
+          .orderBy(desc(conversations.lastMessageAt));
+      } else {
+        rows = await db
+          .select({ conv: conversations, buyer: users, seller: sellerProfiles, product: products })
+          .from(conversations)
+          .innerJoin(users, eq(conversations.buyerId, users.id))
+          .innerJoin(sellerProfiles, eq(conversations.sellerId, sellerProfiles.id))
+          .leftJoin(products, eq(conversations.productId, products.id))
+          .where(eq(conversations.buyerId, req.user!.sub))
+          .orderBy(desc(conversations.lastMessageAt));
+      }
+
+      res.json({
+        conversations: rows.map((r) => ({
+          id: r.conv.id,
+          buyerId: r.conv.buyerId,
+          buyerName: r.buyer.companyName || r.buyer.fullName,
+          sellerId: r.conv.sellerId,
+          sellerName: r.seller.businessName,
+          sellerCity: r.seller.city,
+          sellerSlug: r.seller.slug,
+          productTitle: r.product?.title || 'Direct Factory Inquiry',
+          lastMessageAt: r.conv.lastMessageAt,
+        })),
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post('/api/conversations', authenticate, requireRole('buyer'), async (req, res, next) => {
+    try {
+      const sellerId = String(req.body?.sellerId || '');
+      const rfqId = req.body?.rfqId ? String(req.body.rfqId) : null;
+      const productId = req.body?.productId ? String(req.body.productId) : null;
+      if (!sellerId) throw new HttpError(400, 'sellerId is required');
+
+      const rfqKey = rfqId ?? '';
+      const [existing] = await db
+        .select()
+        .from(conversations)
+        .where(
+          and(
+            eq(conversations.buyerId, req.user!.sub),
+            eq(conversations.sellerId, sellerId),
+            eq(conversations.rfqKey, rfqKey)
+          )
+        )
+        .limit(1);
+
+      if (existing) {
+        res.json({ id: existing.id });
+        return;
+      }
+
+      const id = newId();
+      await db.insert(conversations).values({
+        id,
+        buyerId: req.user!.sub,
+        sellerId,
+        rfqId,
+        productId,
+        rfqKey,
+      });
+      res.status(201).json({ id });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post('/api/conversations/:id/messages', authenticate, async (req, res, next) => {
+    try {
+      const body = String(req.body?.body || '').trim();
+      if (!body) throw new HttpError(400, 'Message body cannot be empty');
+
+      const [conv] = await db
+        .select()
+        .from(conversations)
+        .where(eq(conversations.id, String(req.params.id)))
+        .limit(1);
+      if (!conv) throw new HttpError(404, 'Conversation not found');
+
+      const [seller] = await db
+        .select({ userId: sellerProfiles.userId })
+        .from(sellerProfiles)
+        .where(eq(sellerProfiles.id, conv.sellerId))
+        .limit(1);
+      if (conv.buyerId !== req.user!.sub && seller?.userId !== req.user!.sub) {
+        throw new HttpError(403, 'Forbidden');
+      }
+
+      const id = newId();
+      const now = new Date();
+      await db.insert(messages).values({
+        id,
+        conversationId: conv.id,
+        senderId: req.user!.sub,
+        body,
+        attachments: [],
+        createdAt: now,
+      });
+      await db
+        .update(conversations)
+        .set({ lastMessageAt: now })
+        .where(eq(conversations.id, conv.id));
+
+      const [created] = await db.select().from(messages).where(eq(messages.id, id)).limit(1);
+      res.status(201).json({ message: created });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   app.get('/api/conversations/:id/messages', authenticate, async (req, res, next) => {
     try {
       const afterSeq = Number(req.query.afterSeq || 0);

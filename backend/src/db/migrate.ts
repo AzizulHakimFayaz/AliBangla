@@ -9,6 +9,28 @@ async function runMigrations() {
     .filter((f) => f.endsWith('.sql'))
     .sort();
 
+  // Auto-create database if permissions allow (skipped gracefully on cPanel / scoped users when DB already exists)
+  try {
+    const parsedUrl = new URL(env.DATABASE_URL);
+    const dbName = parsedUrl.pathname.replace(/^\/+/, '') || 'alibangla';
+    const serverUrl = new URL(env.DATABASE_URL);
+    serverUrl.pathname = '/';
+
+    const bootstrapConn = await mysql.createConnection({
+      uri: serverUrl.toString(),
+      timezone: 'Z',
+    });
+    try {
+      await bootstrapConn.query(
+        `CREATE DATABASE IF NOT EXISTS \`${dbName.replace(/`/g, '')}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+      );
+    } finally {
+      await bootstrapConn.end();
+    }
+  } catch {
+    // Database already created (e.g., via HeidiSQL or cPanel)
+  }
+
   const conn = await mysql.createConnection({
     uri: env.DATABASE_URL,
     timezone: 'Z',

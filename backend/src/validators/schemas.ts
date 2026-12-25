@@ -58,7 +58,7 @@ export const productSchema = z
     customBranding: z.boolean().default(false),
     orderMode: z.enum(['ready_to_ship', 'made_to_order']).default('made_to_order'),
     status: z.enum(['draft', 'active', 'archived']).default('draft'),
-    imageFileIds: z.array(z.string().uuid()).min(1).max(12),
+    imageFileIds: z.array(z.string().uuid()).max(12).optional().default([]),
     priceTiers: z.array(priceTierSchema).min(1).max(8),
   })
   .superRefine((data, ctx) => {

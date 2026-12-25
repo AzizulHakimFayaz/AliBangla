@@ -9,7 +9,9 @@ import {
   ClipboardList,
   Globe,
   Heart,
+  LayoutDashboard,
   Leaf,
+  LogOut,
   Menu,
   Package,
   Search,
@@ -36,10 +38,17 @@ const NAV_LINKS = [
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { savedIds, rfqs } = useMarketplace();
+  const { user, authLoading, logout, savedIds, rfqCount } = useMarketplace();
   const [searchMode, setSearchMode] = useState<'products' | 'suppliers'>('products');
   const [query, setQuery] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const dashboardHref =
+    user?.role === 'admin'
+      ? '/admin/verifications'
+      : user?.role === 'seller'
+        ? '/dashboard/seller'
+        : '/dashboard/buyer';
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,6 +56,13 @@ export function Navbar() {
     const base = searchMode === 'suppliers' ? '/suppliers' : '/products';
     router.push(trimmed ? `${base}?q=${encodeURIComponent(trimmed)}` : base);
     setDrawerOpen(false);
+  };
+
+  const handleLogout = async () => {
+    await logout();
+    setDrawerOpen(false);
+    router.push('/');
+    router.refresh();
   };
 
   return (
@@ -164,49 +180,93 @@ export function Navbar() {
             </div>
           </form>
 
-          {/* Right: Account, Saved, RFQs */}
-          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-            <Link
-              href="/login"
-              className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[var(--text-primary)] hover:bg-[var(--bg-surface)] transition-colors"
-            >
-              <User className="h-5 w-5 text-[var(--text-secondary)]" />
-              <div className="hidden xl:block text-left leading-tight">
-                <span className="block text-[11px] text-[var(--text-muted)]">Account</span>
-                <span className="block text-xs font-semibold">Sign In</span>
-              </div>
-            </Link>
+          {/* Right: Live Auth Account State, Saved, RFQs */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            {!authLoading && user ? (
+              <>
+                <Link
+                  href={dashboardHref}
+                  className="flex items-center gap-2 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[var(--text-primary)] hover:border-[var(--brand-primary)] transition-colors"
+                >
+                  <LayoutDashboard className="h-4 w-4 text-[var(--brand-primary)] shrink-0" />
+                  <div className="hidden sm:block text-left leading-tight">
+                    <span className="block max-w-[120px] truncate text-xs font-bold">
+                      {user.fullName}
+                    </span>
+                    <span className="block text-[10px] font-semibold uppercase text-[var(--brand-primary)]">
+                      {user.role} Portal
+                    </span>
+                  </div>
+                </Link>
 
-            <Link
-              href="/dashboard/buyer"
-              className="relative flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[var(--text-primary)] hover:bg-[var(--bg-surface)] transition-colors"
-              aria-label="Saved products"
-            >
-              <Heart className="h-5 w-5 text-[var(--text-secondary)]" />
-              <span className="hidden sm:inline text-xs font-semibold">Saved</span>
-              {savedIds.length > 0 && (
-                <span className="tabular-nums inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--bg-sage-tint)] px-1 text-[10px] font-bold text-[var(--brand-primary)]">
-                  {savedIds.length}
-                </span>
-              )}
-            </Link>
+                {user.role === 'buyer' && (
+                  <Link
+                    href="/dashboard/buyer"
+                    className="relative flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[var(--text-primary)] hover:bg-[var(--bg-surface)] transition-colors"
+                    aria-label="Saved products"
+                  >
+                    <Heart className="h-5 w-5 text-[var(--text-secondary)]" />
+                    <span className="hidden xl:inline text-xs font-semibold">Saved</span>
+                    {savedIds.length > 0 && (
+                      <span className="tabular-nums inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--bg-sage-tint)] px-1 text-[10px] font-bold text-[var(--brand-primary)]">
+                        {savedIds.length}
+                      </span>
+                    )}
+                  </Link>
+                )}
 
-            <Link
-              href="/dashboard/buyer/rfqs"
-              className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[var(--text-primary)] hover:bg-[var(--bg-surface)] transition-colors"
-              aria-label="My RFQs"
-            >
-              <div className="relative">
-                <ClipboardList className="h-5 w-5 text-[var(--text-secondary)]" />
-                <span
-                  className="tabular-nums absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white"
+                {user.role !== 'admin' && (
+                  <Link
+                    href={user.role === 'seller' ? '/dashboard/seller' : '/dashboard/buyer/rfqs'}
+                    className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[var(--text-primary)] hover:bg-[var(--bg-surface)] transition-colors"
+                    aria-label="RFQs"
+                  >
+                    <div className="relative">
+                      <ClipboardList className="h-5 w-5 text-[var(--text-secondary)]" />
+                      {rfqCount > 0 && (
+                        <span
+                          className="tabular-nums absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white"
+                          style={{ backgroundColor: 'var(--brand-primary)' }}
+                        >
+                          {rfqCount}
+                        </span>
+                      )}
+                    </div>
+                    <span className="hidden xl:inline text-xs font-semibold">RFQs</span>
+                  </Link>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  title="Sign Out"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-colors"
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span className="hidden md:inline">Sign Out</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[var(--text-primary)] hover:bg-[var(--bg-surface)] transition-colors"
+                >
+                  <User className="h-5 w-5 text-[var(--text-secondary)]" />
+                  <div className="hidden sm:block text-left leading-tight">
+                    <span className="block text-[10px] text-[var(--text-muted)]">Account</span>
+                    <span className="block text-xs font-semibold">Sign In</span>
+                  </div>
+                </Link>
+                <Link
+                  href="/signup"
+                  className="rounded-lg px-3.5 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-95"
                   style={{ backgroundColor: 'var(--brand-primary)' }}
                 >
-                  {rfqs.length}
-                </span>
-              </div>
-              <span className="hidden sm:inline text-xs font-semibold">RFQs</span>
-            </Link>
+                  Join Free
+                </Link>
+              </>
+            )}
           </div>
         </div>
 
@@ -268,10 +328,7 @@ export function Navbar() {
         <div className="mx-auto flex w-full items-center justify-between px-4 sm:px-6 lg:px-8 xl:px-10">
           <ul className="flex items-center gap-6">
             {NAV_LINKS.map((item) => {
-              const active =
-                item.href === '/'
-                  ? pathname === '/'
-                  : item.href === pathname;
+              const active = item.href === '/' ? pathname === '/' : item.href === pathname;
               return (
                 <li key={item.label}>
                   <Link
@@ -292,13 +349,26 @@ export function Navbar() {
           </ul>
 
           <div className="flex items-center gap-4 text-xs font-medium text-[var(--text-secondary)]">
-            <Link href="/dashboard/seller" className="hover:text-[var(--brand-primary)]">
-              Seller Portal
-            </Link>
-            <span className="text-[var(--border-subtle)]">|</span>
-            <Link href="/admin/verifications" className="hover:text-[var(--brand-primary)]">
-              Admin Queue
-            </Link>
+            {user?.role === 'seller' && (
+              <Link href="/dashboard/seller" className="font-semibold text-[var(--brand-primary)]">
+                Seller Portal
+              </Link>
+            )}
+            {user?.role === 'buyer' && (
+              <Link href="/dashboard/buyer" className="font-semibold text-[var(--brand-primary)]">
+                Buyer Dashboard
+              </Link>
+            )}
+            {user?.role === 'admin' && (
+              <Link href="/admin/verifications" className="font-semibold text-[var(--brand-primary)]">
+                Admin Queue
+              </Link>
+            )}
+            {!user && (
+              <Link href="/signup" className="hover:text-[var(--brand-primary)]">
+                Sell Your Factory Products →
+              </Link>
+            )}
           </div>
         </div>
       </nav>
@@ -330,6 +400,20 @@ export function Navbar() {
             </div>
 
             <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5">
+              {user && (
+                <div className="rounded-xl bg-[var(--bg-sage-tint)] p-3 text-xs">
+                  <p className="font-bold text-[var(--text-primary)]">{user.fullName}</p>
+                  <p className="text-[var(--text-secondary)]">{user.email}</p>
+                  <Link
+                    href={dashboardHref}
+                    onClick={() => setDrawerOpen(false)}
+                    className="mt-2 inline-block font-semibold text-[var(--brand-primary)] underline"
+                  >
+                    Open {user.role.toUpperCase()} Dashboard →
+                  </Link>
+                </div>
+              )}
+
               <div>
                 <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">
                   Find Companies by Seller Class
@@ -379,68 +463,36 @@ export function Navbar() {
                   ))}
                 </ul>
               </div>
-
-              <div className="border-t border-[var(--border-soft)] pt-4">
-                <p className="mb-2 text-xs font-semibold text-[var(--text-muted)]">
-                  Sourcing & Portals
-                </p>
-                <ul className="space-y-1 text-sm">
-                  <li>
-                    <Link
-                      href="/rfq/new"
-                      onClick={() => setDrawerOpen(false)}
-                      className="block rounded-lg px-2.5 py-2 font-semibold text-[var(--brand-primary)] hover:bg-[var(--bg-sage-tint)]"
-                    >
-                      Post Open Sourcing Brief (RFQ)
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      href="/dashboard/buyer"
-                      onClick={() => setDrawerOpen(false)}
-                      className="block rounded-lg px-2.5 py-2 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
-                    >
-                      Buyer Dashboard & Saved
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      href="/dashboard/seller"
-                      onClick={() => setDrawerOpen(false)}
-                      className="block rounded-lg px-2.5 py-2 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
-                    >
-                      Seller Portal & Onboarding
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      href="/admin/verifications"
-                      onClick={() => setDrawerOpen(false)}
-                      className="block rounded-lg px-2.5 py-2 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
-                    >
-                      Admin Verification Queue
-                    </Link>
-                  </li>
-                </ul>
-              </div>
             </div>
 
             <div className="border-t border-[var(--border-soft)] p-4 flex gap-2">
-              <Link
-                href="/login"
-                onClick={() => setDrawerOpen(false)}
-                className="flex-1 rounded-lg border border-[var(--border-subtle)] py-2 text-center text-sm font-semibold text-[var(--text-primary)]"
-              >
-                Sign In
-              </Link>
-              <Link
-                href="/signup"
-                onClick={() => setDrawerOpen(false)}
-                className="flex-1 rounded-lg py-2 text-center text-sm font-semibold text-white"
-                style={{ backgroundColor: 'var(--brand-primary)' }}
-              >
-                Join Free
-              </Link>
+              {user ? (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="w-full rounded-lg border border-red-200 bg-red-50 py-2 text-center text-sm font-semibold text-red-700"
+                >
+                  Sign Out
+                </button>
+              ) : (
+                <>
+                  <Link
+                    href="/login"
+                    onClick={() => setDrawerOpen(false)}
+                    className="flex-1 rounded-lg border border-[var(--border-subtle)] py-2 text-center text-sm font-semibold text-[var(--text-primary)]"
+                  >
+                    Sign In
+                  </Link>
+                  <Link
+                    href="/signup"
+                    onClick={() => setDrawerOpen(false)}
+                    className="flex-1 rounded-lg py-2 text-center text-sm font-semibold text-white"
+                    style={{ backgroundColor: 'var(--brand-primary)' }}
+                  >
+                    Join Free
+                  </Link>
+                </>
+              )}
             </div>
           </div>
         </div>

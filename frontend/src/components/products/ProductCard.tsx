@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Heart, ShieldCheck, PackageCheck, Zap } from 'lucide-react';
 import type { CatalogProduct } from '@/lib/types';
+import { resolveMediaUrl } from '@/lib/media';
 import { useMarketplace } from '@/components/providers/MarketplaceProvider';
 import { SupplierTypeBadge } from '@/components/sellers/SupplierTypeBadge';
 
@@ -24,7 +25,7 @@ export function ProductCard({ product, pillVariant = 'emerald' }: ProductCardPro
       <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-[var(--bg-card-media)]">
         <Link href={`/products/${product.slug}`} className="block h-full w-full">
           <Image
-            src={product.images[0] || '/images/prod-leather-bag.jpg'}
+            src={resolveMediaUrl(product.images[0])}
             alt={product.title}
             fill
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
