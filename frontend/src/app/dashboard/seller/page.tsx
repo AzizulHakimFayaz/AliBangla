@@ -272,9 +272,9 @@ export default function SellerDashboardPage() {
                   periodLabel="Live DB"
                   centerLabel="Products"
                   slices={[
-                    { label: 'Made-to-Order', value: data.products.madeToOrder, color: '#1F6E43' },
-                    { label: 'Ready-to-Ship', value: data.products.readyToShip, color: '#52B788' },
-                    { label: 'Drafts', value: data.products.draft, color: '#F59E0B' },
+                    { label: 'Made-to-Order', value: data.products.madeToOrder, color: '#047857' },
+                    { label: 'Ready-to-Ship', value: data.products.readyToShip, color: '#D97706' },
+                    { label: 'Drafts', value: data.products.draft, color: '#0F172A' },
                   ]}
                 />
 
@@ -285,7 +285,7 @@ export default function SellerDashboardPage() {
                     href="/dashboard/seller/products"
                     className="flex flex-1 flex-col justify-between rounded-2xl p-5 text-white shadow-sm transition-transform hover:-translate-y-0.5"
                     style={{
-                      background: 'linear-gradient(135deg, #1F6E43 0%, #155131 100%)',
+                      background: 'linear-gradient(135deg, #047857 0%, #065F46 100%)',
                     }}
                   >
                     <div className="flex items-center justify-between">

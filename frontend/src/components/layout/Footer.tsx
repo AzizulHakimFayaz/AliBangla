@@ -5,7 +5,7 @@ import { ShieldCheck, ArrowRight } from 'lucide-react';
 export function Footer() {
   return (
     <footer
-      className="mt-16 text-emerald-100/90"
+      className="mt-16 text-slate-300"
       style={{ backgroundColor: 'var(--bg-forest-deep)' }}
     >
       <div className="mx-auto w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-12">
@@ -127,14 +127,14 @@ export function Footer() {
           {/* Column 5: Direct Sourcing CTA Box */}
           <div className="sm:col-span-2 lg:col-span-1">
             <div
-              className="rounded-xl border border-emerald-700/40 p-4"
-              style={{ backgroundColor: 'var(--bg-forest-mid)' }}
+              className="rounded-xl border border-emerald-500/25 p-4"
+              style={{ backgroundColor: '#13243A' }}
             >
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-300">
-                <ShieldCheck className="h-4 w-4" />
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-400">
+                <ShieldCheck className="h-4 w-4 text-[#D97706]" />
                 Custom Manufacturing?
               </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-emerald-100/80">
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
                 Post your target quantity, FOB/EXW preference, and specs to receive quotes directly
                 from verified Dhaka & Chattogram factories.
               </p>
@@ -150,14 +150,14 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-emerald-800/60 pt-6 text-xs text-emerald-100/65 sm:flex-row">
+        <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-slate-800 pt-6 text-xs text-slate-400 sm:flex-row">
           <p>© 2026 AliBangla. All rights reserved.</p>
           <div className="flex flex-wrap items-center gap-5">
             <Link href="/products" className="hover:text-white">
               Catalog
             </Link>
-            <Link href="/admin/verifications" className="hover:text-white">
-              Verification Standards
+            <Link href="/admin" className="hover:text-white">
+              Admin Console
             </Link>
             <Link href="/login" className="hover:text-white">
               Account Sign In

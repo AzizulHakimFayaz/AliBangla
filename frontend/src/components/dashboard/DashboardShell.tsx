@@ -107,7 +107,10 @@ export function DashboardShell({
                 >
                   <Icon className="h-[19px] w-[19px]" />
                   {item.badge && item.badge > 0 ? (
-                    <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-slate-950 ring-2 ring-white">
+                    <span
+                      className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white ring-2 ring-white"
+                      style={{ backgroundColor: 'var(--brand-accent-gold)' }}
+                    >
                       {item.badge > 99 ? '99+' : item.badge}
                     </span>
                   ) : null}

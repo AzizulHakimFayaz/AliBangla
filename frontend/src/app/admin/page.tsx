@@ -209,22 +209,22 @@ export default function AdminDashboardPage() {
                     {
                       label: 'Direct Factory',
                       value: data.suppliers.byType.direct_factory,
-                      color: '#1F6E43',
+                      color: '#047857',
                     },
                     {
                       label: 'Artisan',
                       value: data.suppliers.byType.artisan_workshop,
-                      color: '#52B788',
+                      color: '#D97706',
                     },
                     {
                       label: 'Buying House',
                       value: data.suppliers.byType.buying_house,
-                      color: '#F59E0B',
+                      color: '#0F172A',
                     },
                     {
                       label: 'Exporter',
                       value: data.suppliers.byType.wholesale_exporter,
-                      color: '#3B82F6',
+                      color: '#10B981',
                     },
                   ]}
                 />
@@ -236,7 +236,7 @@ export default function AdminDashboardPage() {
                     href="/admin/products"
                     className="flex flex-1 flex-col justify-between rounded-2xl p-5 text-white shadow-sm transition-transform hover:-translate-y-0.5"
                     style={{
-                      background: 'linear-gradient(135deg, #1F6E43 0%, #155131 100%)',
+                      background: 'linear-gradient(135deg, #047857 0%, #065F46 100%)',
                     }}
                   >
                     <div className="flex items-center justify-between">

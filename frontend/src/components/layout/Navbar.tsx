@@ -71,27 +71,27 @@ export function Navbar() {
       <div className="w-full text-white" style={{ backgroundColor: 'var(--bg-forest-deep)' }}>
         <div className="mx-auto flex w-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-8 xl:px-10 py-2 text-[11px] sm:text-xs">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-            <span className="inline-flex items-center gap-1.5 text-emerald-100">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+            <span className="inline-flex items-center gap-1.5 text-slate-200">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#D97706]" />
               Verified Supplier Classes: Factory · Workshop · Buying House · Exporter
             </span>
-            <span className="hidden lg:inline-flex items-center gap-1.5 text-emerald-100/90">
+            <span className="hidden lg:inline-flex items-center gap-1.5 text-slate-300">
               <Truck className="h-3.5 w-3.5 text-emerald-400" />
               Low Wholesale MOQs (50–500 Units)
             </span>
-            <span className="hidden xl:inline-flex items-center gap-1.5 text-emerald-100/90">
-              <Video className="h-3.5 w-3.5 text-emerald-400" />
+            <span className="hidden xl:inline-flex items-center gap-1.5 text-slate-300">
+              <Video className="h-3.5 w-3.5 text-[#D97706]" />
               Raw 60-Second Workshop Videos
             </span>
           </div>
 
-          <div className="flex items-center gap-3 text-emerald-100/90 shrink-0">
+          <div className="flex items-center gap-3 text-slate-200 shrink-0">
             <span className="inline-flex items-center gap-1 font-medium">
               <Globe className="h-3.5 w-3.5 text-emerald-400" />
               USD $
             </span>
-            <span className="hidden sm:inline text-emerald-500/50">|</span>
-            <span className="hidden sm:inline">US B2B Portal</span>
+            <span className="hidden sm:inline text-slate-600">|</span>
+            <span className="hidden sm:inline text-amber-300 font-medium">US B2B Portal</span>
           </div>
         </div>
       </div>

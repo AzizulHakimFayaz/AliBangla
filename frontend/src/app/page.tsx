@@ -188,7 +188,7 @@ export default async function HomePage() {
       {/* Section: Dual Editorial Promo Banners */}
       <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div
-          className="relative overflow-hidden rounded-2xl border border-[#EFD0C6] min-h-[210px] sm:min-h-[235px]"
+          className="relative overflow-hidden rounded-2xl border border-amber-200/80 min-h-[210px] sm:min-h-[235px]"
           style={{ backgroundColor: 'var(--promo-blush)' }}
         >
           <Image
@@ -198,7 +198,7 @@ export default async function HomePage() {
             sizes="(max-width: 768px) 100vw, 50vw"
             className="object-cover object-right"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#F7DFD7]/95 via-[#F7DFD7]/80 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#FEF3C7]/95 via-[#FEF3C7]/82 to-transparent" />
 
           <div className="relative z-10 flex h-full flex-col justify-center p-6 sm:p-8 max-w-[75%] sm:max-w-[65%]">
             <h3 className="text-xl sm:text-2xl font-bold leading-tight text-[var(--text-primary)]">
@@ -210,7 +210,7 @@ export default async function HomePage() {
             <div className="mt-4">
               <Link
                 href="/suppliers?supplierType=direct_factory"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-slate-800 transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-slate-800 transition-colors"
               >
                 Explore Direct Factories
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -218,7 +218,10 @@ export default async function HomePage() {
             </div>
           </div>
 
-          <div className="absolute right-4 top-4 z-10 flex h-14 w-14 sm:h-16 sm:w-16 flex-col items-center justify-center rounded-full bg-rose-500/95 text-center text-white shadow-sm">
+          <div
+            className="absolute right-4 top-4 z-10 flex h-14 w-14 sm:h-16 sm:w-16 flex-col items-center justify-center rounded-full text-center text-white shadow-sm"
+            style={{ backgroundColor: 'var(--brand-accent-gold)' }}
+          >
             <span className="text-[9px] font-medium uppercase leading-none">MOQ</span>
             <span className="tabular-nums text-sm sm:text-base font-extrabold leading-tight">
               50+
@@ -227,7 +230,7 @@ export default async function HomePage() {
         </div>
 
         <div
-          className="relative overflow-hidden rounded-2xl border border-[#CFE0D6] min-h-[210px] sm:min-h-[235px]"
+          className="relative overflow-hidden rounded-2xl border border-emerald-200/80 min-h-[210px] sm:min-h-[235px]"
           style={{ backgroundColor: 'var(--promo-sage)' }}
         >
           <Image
@@ -237,7 +240,7 @@ export default async function HomePage() {
             sizes="(max-width: 768px) 100vw, 50vw"
             className="object-cover object-right"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#E4EEE8]/95 via-[#E4EEE8]/82 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#ECFDF5]/95 via-[#ECFDF5]/84 to-transparent" />
 
           <div className="relative z-10 flex h-full flex-col justify-center p-6 sm:p-8 max-w-[75%] sm:max-w-[65%]">
             <h3 className="text-xl sm:text-2xl font-bold leading-tight text-[var(--text-primary)]">
@@ -250,7 +253,7 @@ export default async function HomePage() {
               <Link
                 href="/products?orderMode=ready_to_ship"
                 className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs sm:text-sm font-semibold text-white transition-opacity hover:opacity-95"
-                style={{ backgroundColor: 'var(--bg-forest-deep)' }}
+                style={{ backgroundColor: 'var(--brand-primary)' }}
               >
                 Browse Ready Stock
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -260,7 +263,7 @@ export default async function HomePage() {
 
           <div
             className="absolute right-4 top-4 z-10 flex h-14 w-14 sm:h-16 sm:w-16 flex-col items-center justify-center rounded-full text-center text-white shadow-sm"
-            style={{ backgroundColor: 'var(--bg-forest-deep)' }}
+            style={{ backgroundColor: 'var(--brand-primary)' }}
           >
             <span className="text-[9px] font-medium uppercase leading-none">Ship</span>
             <span className="tabular-nums text-sm sm:text-base font-extrabold leading-tight">
