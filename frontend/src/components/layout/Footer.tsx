@@ -1,5 +1,6 @@
+import Image from 'next/image';
 import Link from 'next/link';
-import { Leaf, ShieldCheck, ArrowRight } from 'lucide-react';
+import { ShieldCheck, ArrowRight } from 'lucide-react';
 
 export function Footer() {
   return (
@@ -11,17 +12,22 @@ export function Footer() {
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-5">
           {/* Column 1: Brand */}
           <div className="sm:col-span-2 lg:col-span-1">
-            <Link href="/" className="inline-flex items-center gap-2 text-white">
-              <span
-                className="flex h-9 w-9 items-center justify-center rounded-xl text-white"
-                style={{ backgroundColor: 'var(--brand-primary)' }}
-              >
-                <Leaf className="h-5 w-5" />
+            <Link href="/" className="inline-flex items-center gap-2.5 text-white">
+              <span className="flex h-10 w-12 items-center justify-center rounded-xl bg-white p-1.5 shadow-xs">
+                <Image
+                  src="/images/alibangla-mark.png"
+                  alt="AliBangla"
+                  width={44}
+                  height={28}
+                  className="h-6 w-auto object-contain"
+                />
               </span>
               <div>
-                <span className="block text-lg font-bold leading-tight">AliBangla</span>
-                <span className="block text-[10px] text-emerald-300/80">
-                  Direct BD to USA Sourcing
+                <span className="block text-lg font-extrabold leading-tight">
+                  Ali<span className="text-emerald-300">Bangla</span>
+                </span>
+                <span className="block text-[10px] tracking-wide text-emerald-300/80">
+                  VERIFIED B2B SOURCING
                 </span>
               </div>
             </Link>

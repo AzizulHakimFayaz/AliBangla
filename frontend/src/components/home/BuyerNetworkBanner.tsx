@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { CheckCircle2, Leaf } from 'lucide-react';
+import Image from 'next/image';
+import { CheckCircle2 } from 'lucide-react';
 
 export function BuyerNetworkBanner() {
   const [email, setEmail] = useState('');
@@ -21,11 +22,14 @@ export function BuyerNetworkBanner() {
     >
       <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-start gap-3.5">
-          <span
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white"
-            style={{ backgroundColor: 'var(--brand-primary)' }}
-          >
-            <Leaf className="h-5 w-5" />
+          <span className="flex h-12 w-14 shrink-0 items-center justify-center rounded-xl border border-[#D4E6DA] bg-white p-1.5 shadow-xs">
+            <Image
+              src="/images/alibangla-mark.png"
+              alt="AliBangla"
+              width={48}
+              height={30}
+              className="h-7 w-auto object-contain"
+            />
           </span>
           <div>
             <h2 className="text-lg sm:text-xl font-bold text-[var(--text-primary)]">

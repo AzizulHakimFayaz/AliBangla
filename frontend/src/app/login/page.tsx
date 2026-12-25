@@ -1,9 +1,10 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
-import { AlertCircle, Leaf, ShieldCheck } from 'lucide-react';
+import { AlertCircle, ShieldCheck } from 'lucide-react';
 import { useMarketplace } from '@/components/providers/MarketplaceProvider';
 
 function LoginFormInner() {
@@ -72,14 +73,16 @@ function LoginFormInner() {
     <div className="mx-auto max-w-md px-4 py-10 sm:py-14">
       <div className="rounded-2xl border border-[var(--border-soft)] bg-white p-6 sm:p-8 shadow-xs">
         <div className="mb-6 text-center">
-          <span
-            className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl text-white"
-            style={{ backgroundColor: 'var(--brand-primary)' }}
-          >
-            <Leaf className="h-5 w-5" />
-          </span>
-          <h1 className="mt-3 text-2xl font-bold text-[var(--text-primary)]">
-            Sign in to AliBangla
+          <Image
+            src="/images/alibangla-logo-full.png"
+            alt="AliBangla — Verified B2B Sourcing"
+            width={180}
+            height={132}
+            priority
+            className="mx-auto h-20 w-auto object-contain"
+          />
+          <h1 className="mt-4 text-xl font-bold text-[var(--text-primary)]">
+            Sign in to your account
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-[var(--text-muted)]">
             Sign in with your verified Buyer, Seller, or Admin account

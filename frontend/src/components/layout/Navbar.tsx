@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -10,7 +11,6 @@ import {
   Globe,
   Heart,
   LayoutDashboard,
-  Leaf,
   LogOut,
   Menu,
   Package,
@@ -110,19 +110,21 @@ export function Navbar() {
               <Menu className="h-5 w-5" />
             </button>
 
-            <Link href="/" className="flex items-center gap-2 group">
-              <span
-                className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl text-white shadow-xs"
-                style={{ backgroundColor: 'var(--brand-primary)' }}
-              >
-                <Leaf className="h-5 w-5" />
-              </span>
+            <Link href="/" className="flex items-center gap-2.5 group">
+              <Image
+                src="/images/alibangla-mark.png"
+                alt="AliBangla"
+                width={52}
+                height={32}
+                priority
+                className="h-8 sm:h-9 w-auto object-contain transition-transform group-hover:scale-[1.03]"
+              />
               <div className="leading-tight">
-                <span className="block text-lg sm:text-xl font-bold tracking-tight text-[var(--text-primary)]">
-                  AliBangla
+                <span className="block text-lg sm:text-xl font-extrabold tracking-tight text-[#0F172A]">
+                  Ali<span className="text-[#047857]">Bangla</span>
                 </span>
-                <span className="hidden sm:block text-[10px] font-medium text-[var(--text-muted)]">
-                  Verified BD to USA Sourcing
+                <span className="hidden sm:block text-[10px] font-semibold tracking-wide text-[var(--text-muted)]">
+                  VERIFIED B2B SOURCING
                 </span>
               </div>
             </Link>
@@ -386,8 +388,16 @@ export function Navbar() {
               style={{ backgroundColor: 'var(--bg-forest-deep)' }}
             >
               <span className="flex items-center gap-2 text-base font-bold">
-                <Leaf className="h-4 w-4 text-emerald-400" />
-                AliBangla Menu
+                <span className="flex h-7 w-9 items-center justify-center rounded-lg bg-white p-1">
+                  <Image
+                    src="/images/alibangla-mark.png"
+                    alt="AliBangla"
+                    width={32}
+                    height={20}
+                    className="h-4.5 w-auto object-contain"
+                  />
+                </span>
+                AliBangla
               </span>
               <button
                 type="button"

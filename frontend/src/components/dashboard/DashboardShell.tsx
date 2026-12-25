@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -10,7 +11,6 @@ import {
   Home,
   LogOut,
   Menu,
-  Store,
   X,
 } from 'lucide-react';
 import { useMarketplace } from '@/components/providers/MarketplaceProvider';
@@ -76,10 +76,15 @@ export function DashboardShell({
           <Link
             href="/"
             title="AliBangla Marketplace"
-            className="flex h-11 w-11 items-center justify-center rounded-2xl text-white shadow-sm transition-transform hover:scale-105"
-            style={{ backgroundColor: 'var(--brand-primary)' }}
+            className="flex h-11 w-12 items-center justify-center rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-xs transition-transform hover:scale-105"
           >
-            <Store className="h-5 w-5" />
+            <Image
+              src="/images/alibangla-mark.png"
+              alt="AliBangla"
+              width={44}
+              height={28}
+              className="h-6 w-auto object-contain"
+            />
           </Link>
 
           {/* Primary Nav Icons */}
@@ -160,14 +165,19 @@ export function DashboardShell({
                   className="flex items-center gap-2.5"
                   onClick={() => setMobileMenuOpen(false)}
                 >
-                  <span
-                    className="flex h-9 w-9 items-center justify-center rounded-xl text-white"
-                    style={{ backgroundColor: 'var(--brand-primary)' }}
-                  >
-                    <Store className="h-4.5 w-4.5" />
+                  <span className="flex h-9 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white p-1">
+                    <Image
+                      src="/images/alibangla-mark.png"
+                      alt="AliBangla"
+                      width={38}
+                      height={24}
+                      className="h-5 w-auto object-contain"
+                    />
                   </span>
                   <div>
-                    <p className="text-sm font-bold text-slate-900">AliBangla</p>
+                    <p className="text-sm font-extrabold text-[#0F172A]">
+                      Ali<span className="text-[#047857]">Bangla</span>
+                    </p>
                     <p className="text-[11px] font-medium text-slate-500">{portalLabel}</p>
                   </div>
                 </Link>

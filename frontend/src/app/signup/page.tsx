@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -60,11 +61,21 @@ export default function SignupPage() {
   return (
     <div className="mx-auto max-w-lg px-4 py-8 sm:py-12">
       <div className="rounded-2xl border border-[var(--border-soft)] bg-white p-6 sm:p-8 shadow-xs">
-        <h1 className="text-2xl font-bold text-[var(--text-primary)]">Create Your Account</h1>
-        <p className="mt-1 text-xs sm:text-sm text-[var(--text-muted)]">
-          Choose whether you are sourcing wholesale for a US brand or registering a Bangladeshi
-          factory.
-        </p>
+        <div className="mb-5 text-center">
+          <Image
+            src="/images/alibangla-logo-full.png"
+            alt="AliBangla — Verified B2B Sourcing"
+            width={170}
+            height={124}
+            priority
+            className="mx-auto h-18 w-auto object-contain"
+          />
+          <h1 className="mt-3 text-xl font-bold text-[var(--text-primary)]">Create Your Account</h1>
+          <p className="mt-1 text-xs sm:text-sm text-[var(--text-muted)]">
+            Choose whether you are sourcing wholesale for a US brand or registering a Bangladeshi
+            factory.
+          </p>
+        </div>
 
         {error && (
           <div className="mt-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
